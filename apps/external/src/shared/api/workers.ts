@@ -127,36 +127,6 @@ if (query.orderDirection !== undefined) {
   return data;
 }
 
-export async function getWorkerById(
-  accessToken: string,
-  id: number,
-): Promise<Worker> {
-  const response = await fetch(
-    `${API_URL}/api/Worker/${id}`,
-    {
-      method: "GET",
-      headers: getAuthHeaders(
-        accessToken,
-      ),
-    },
-  );
-
-  if (!response.ok) {
-    const message =
-      await getErrorMessage(
-        response,
-        "Não foi possível carregar o funcionário.",
-      );
-
-    throw new Error(message);
-  }
-
-  const data =
-    (await response.json()) as Worker;
-
-  return data;
-}
-
 export async function createWorker(
   accessToken: string,
   data: WorkerCreateRequest,

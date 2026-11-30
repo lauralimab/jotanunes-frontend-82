@@ -127,6 +127,18 @@
   min-height: 52px;
   gap: 12px;
   font-size: 15px;
+  background: var(--red-primary);
+  color: #fff;
+}
+
+.accessButton:hover:not(:disabled) {
+  background: var(--red-hover);
+  box-shadow: 0 4px 12px rgba(192, 26, 43, .25);
+}
+
+.accessButton:focus-visible {
+  outline: 2px solid var(--red-primary);
+  outline-offset: 3px;
 }
 
 @media (max-width: 900px) {

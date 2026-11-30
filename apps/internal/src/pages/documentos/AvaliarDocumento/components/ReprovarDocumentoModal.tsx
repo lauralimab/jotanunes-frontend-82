@@ -1,6 +1,9 @@
+import { useConfirmation } from '../../../../shared/components/confirmationContext';
 
 import { useState } from "react";
 import Icon from "../../../../shared/components/Icon";
+import ModalSurface from '../../../../shared/components/ModalSurface';
+import { useFormOperation } from '../../../../app/workSite/useOperation';
 
 type Props = {
   doc: {
@@ -20,23 +23,25 @@ export default function ReprovarDocumentoModal({
   loading,
   error,
 }: Props) {
+  const confirm = useConfirmation();
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const dirty = reason.length > 0 || confirmed;
+  const { finish } = useFormOperation(dirty);
+
+  async function requestClose() {
+    if (loading || (dirty && !(await confirm('Descartar o motivo de reprovação não salvo?')))) return;
+    if (!finish()) return;
+    setReason(''); setConfirmed(false);
+    onClose();
+  }
 
   const canSubmit = reason.trim().length > 0 && confirmed && !loading;
 
   return (
-    <div
-      className="modal-overlay"
-      onClick={() => {
-        if (!loading) onClose();
-      }}
-    >
+    <ModalSurface labelledBy="reject-title" busy={loading} onClose={requestClose}>
       <div
         className="modal-box rejection-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="reject-title"
         onClick={(event) => event.stopPropagation()}
         style={{
           maxWidth: 500,
@@ -53,18 +58,12 @@ export default function ReprovarDocumentoModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={loading}
             aria-label="Fechar"
-            style={{
-              border: 0,
-              background: "transparent",
-              cursor: "pointer",
-              fontSize: 24,
-              color: "#94a3b8",
-            }}
+            className="btn btn-ghost btn-icon btn-return"
           >
-            ×
+            <Icon name="x" size={18} />
           </button>
         </div>
 
@@ -170,8 +169,8 @@ export default function ReprovarDocumentoModal({
         >
           <button
             type="button"
-            className="btn btn-secondary"
-            onClick={onClose}
+            className="btn btn-secondary btn-return"
+            onClick={requestClose}
             disabled={loading}
           >
             Cancelar
@@ -188,6 +187,6 @@ export default function ReprovarDocumentoModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalSurface>
   );
 }

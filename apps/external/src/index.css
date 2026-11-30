@@ -13,6 +13,12 @@
 
   --bg-page: #f3f4f6;
   --bg-soft: #f8fafc;
+  --surface-functional: #fff;
+  --glass-opacity: 0.25;
+  --glass-background: rgba(255, 255, 255, var(--glass-opacity));
+  --glass-background-hover: rgba(255, 255, 255, 0.40);
+  --glass-border-color: rgba(15, 23, 42, 0.10);
+  --glass-border-radius: 16px;
 
   --text-primary: #111827;
   --text-secondary: #6b7280;
@@ -62,37 +68,30 @@ body {
 
 .page-wrapper {
   width: 100%;
-  padding: 32px 32px 48px;
+  padding: 2rem clamp(1.5rem, 4vw, 4rem) 2rem;
 }
 
 .page-wrapper-inner {
-  width: 90%;
-  max-width: 1200px;
-
+  width: 100%;
+  max-width: 1500px;
   margin: 0 auto;
 }
 
-@media (max-width: 1300px) {
-  .page-wrapper-inner {
-    width: 94%;
-    max-width: 1100px;
+@media (max-width: 640px) {
+  .page-wrapper {
+    padding: 1rem .875rem 1.5rem;
   }
 }
 
-@media (max-width: 900px) {
+@media (min-width: 900px) and (max-height: 900px) {
   .page-wrapper {
-    padding: 24px 20px 36px;
-  }
-
-  .page-wrapper-inner {
-    width: 100%;
-    max-width: 100%;
+    padding: 1.5rem clamp(1.5rem, 4vw, 4rem) 1rem;
   }
 }
 
-@media (max-width: 600px) {
+@media (min-width: 900px) and (max-height: 800px) {
   .page-wrapper {
-    padding: 18px 14px 30px;
+    padding: 1.25rem clamp(1.5rem, 4vw, 4rem) .75rem;
   }
 }
 
@@ -282,12 +281,12 @@ body {
 
 .card,
 .stat-card {
-  background: rgba(255, 255, 255, 0.10);
+  background: var(--glass-background);
 
   border:
-    1px solid rgba(15, 23, 42, 0.08);
+    1px solid var(--glass-border-color);
 
-  border-radius: 16px;
+  border-radius: var(--glass-border-radius);
 
   box-shadow:
     0 4px 18px rgba(15, 23, 42, 0.05);
@@ -315,8 +314,9 @@ body {
 }
 
 .card:hover,
-.stat-card:hover {
-  background: rgba(255, 255, 255, 0.40);
+.stat-card:hover,
+.table-card.card:hover {
+  background: var(--glass-background-hover);
 
   border-color:
     rgba(255, 255, 255, 0.72);
@@ -329,7 +329,7 @@ body {
 
 .card:active,
 .stat-card:active {
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--glass-background);
 
   transform: translateY(-1px);
 }
@@ -447,12 +447,13 @@ body {
     1px solid rgba(15, 23, 42, 0.08);
 
   background:
-    rgba(248, 250, 252, 0.76);
+    transparent;
 }
 
 
 .table-base td {
   padding: 12px 14px;
+  background: transparent;
 
   border-bottom:
     1px solid rgba(15, 23, 42, 0.055);
@@ -473,8 +474,11 @@ body {
 
 .table-base tbody tr:hover td {
   background:
-    rgba(255, 255, 255, 0.48);
+    transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
 }
+
+.table-card.card { background: var(--glass-background); border-color: var(--glass-border-color); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04); }
 
 
 /* =========================================================
@@ -496,7 +500,7 @@ body {
   color: #111827;
 
   background:
-    rgba(255, 255, 255, 0.92);
+    var(--surface-functional);
 
   outline: none;
 
@@ -515,7 +519,7 @@ body {
 .input-base:focus {
   border-color: var(--red-primary);
 
-  background: #ffffff;
+  background: var(--surface-functional);
 
   box-shadow:
     0 0 0 3px rgba(192, 26, 43, 0.10);
@@ -545,7 +549,7 @@ body {
   color: #374151;
 
   background:
-    rgba(255, 255, 255, 0.92);
+    var(--surface-functional);
 
   outline: none;
 
@@ -566,7 +570,7 @@ body {
 .select-base:focus {
   border-color: var(--red-primary);
 
-  background: #ffffff;
+  background: var(--surface-functional);
 
   box-shadow:
     0 0 0 3px rgba(192, 26, 43, 0.10);
@@ -691,18 +695,18 @@ body {
   padding: 28px;
 
   border:
-    1px solid rgba(15, 23, 42, 0.08);
+    1px solid var(--glass-border-color);
 
-  border-radius: 14px;
+  border-radius: var(--glass-border-radius);
 
   background:
-    rgba(255, 255, 255, 0.96);
+    var(--surface-functional);
 
   box-shadow:
     0 24px 70px rgba(15, 23, 42, 0.18);
 
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 
   animation:
     slideUp 0.2s ease;
@@ -820,7 +824,7 @@ body {
   cursor: pointer;
 
   background:
-    rgba(255, 255, 255, 0.52);
+    var(--glass-background);
 
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -838,7 +842,7 @@ body {
     rgba(192, 26, 43, 0.48);
 
   background:
-    rgba(255, 255, 255, 0.74);
+    var(--glass-background-hover);
 }
 
 

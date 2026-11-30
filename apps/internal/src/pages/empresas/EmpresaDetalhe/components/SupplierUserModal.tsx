@@ -1,3 +1,5 @@
+import { useConfirmation } from '../../../../shared/components/confirmationContext';
+import { useFormOperation } from "../../../../app/workSite/useOperation";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { activateCompanyUser, createCompanyUser, deactivateCompanyUser, resetCompanyUserPassword } from "../../../../shared/api/company";
 import type { SupplierUser } from "../../../../shared/types/company";
@@ -18,6 +20,9 @@ const presentation = {
 export default function SupplierUserModal({ companyId, action, onClose, onSaved }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const submittingRef = useRef(false);
+  const confirm = useConfirmation();
+  const [dirty, setDirty] = useState(false);
+  const { run: runOperation, finish } = useFormOperation(dirty);
   const id = useId();
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -33,7 +38,7 @@ export default function SupplierUserModal({ companyId, action, onClose, onSaved 
     return () => { dialog?.close(); document.body.style.overflow = previousOverflow; };
   }, []);
 
-  function close() { if (!submittingRef.current) onClose(); }
+  async function close() { if (!submittingRef.current && (!dirty || (await confirm("Descartar alterações do usuário?"))) && !submittingRef.current && finish()) onClose(); }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -64,6 +69,7 @@ export default function SupplierUserModal({ companyId, action, onClose, onSaved 
     submittingRef.current = true;
     setSubmitting(true);
     try {
+      const user = await runOperation(async () => {
       let user: SupplierUser;
       switch (action.type) {
         case "create": user = await createCompanyUser(companyId, { name, email, temporaryPassword }); break;
@@ -71,6 +77,8 @@ export default function SupplierUserModal({ companyId, action, onClose, onSaved 
         case "activate": user = await activateCompanyUser(companyId, action.user.id); break;
         case "deactivate": user = await deactivateCompanyUser(companyId, action.user.id); break;
       }
+      return user;
+      });
       onSaved(user);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível concluir a operação. Tente novamente.");
@@ -86,9 +94,9 @@ export default function SupplierUserModal({ companyId, action, onClose, onSaved 
             <p className={confirmationStyles.subtitle}>{presentation[action.type].subtitle}</p>
           </div>
         </div>
-        <button type="button" className="btn btn-ghost btn-icon" aria-label="Fechar formulário" disabled={submitting} onClick={close}><Icon name="x" size={18} /></button>
+        <button type="button" className="btn btn-ghost btn-icon btn-return" aria-label="Fechar formulário" disabled={submitting} onClick={close}><Icon name="x" size={18} /></button>
       </header>
-      <form noValidate onSubmit={submit} aria-busy={submitting} onInput={event => { if (event.target instanceof HTMLInputElement) { const name = event.target.name; setErrors(current => ({ ...current, [name]: "" })); } }}>
+      <form noValidate onSubmit={submit} aria-busy={submitting} onInput={event => { setDirty(true); if (event.target instanceof HTMLInputElement) { const name = event.target.name; setErrors(current => ({ ...current, [name]: "" })); } }}>
         <div id={`${id}-impact`} className={`${confirmationStyles.impact} ${isAccessAction ? action.type === "activate" ? confirmationStyles.impactPositive : confirmationStyles.impactWarning : confirmationStyles.impactInfo}`}>
           <span className={confirmationStyles.impactIcon} aria-hidden="true"><Icon name={action.type === "activate" ? "check" : action.type === "deactivate" ? "alert" : "info"} size={19} /></span>
           <div><h4>{action.type === "create" ? "Após o cadastro" : action.type === "reset" ? "Após a redefinição" : action.type === "activate" ? "Após a ativação" : "Após a inativação"}</h4>
@@ -107,8 +115,8 @@ export default function SupplierUserModal({ companyId, action, onClose, onSaved 
         </div>}
         {error && <p className={styles.error} role="alert">{error}</p>}
         <footer className={styles.footer}>
-          <button type="button" className="btn btn-secondary" onClick={close} disabled={submitting} autoFocus={!needsPassword}>Cancelar</button>
-          <button type="submit" className="btn btn-primary" disabled={submitting}>{submitting ? "Salvando..." : action.type === "create" ? "Criar usuário" : action.type === "reset" ? "Redefinir senha" : titles[action.type]}</button>
+          <button type="button" className="btn btn-secondary btn-return" onClick={close} disabled={submitting} autoFocus={!needsPassword}>Cancelar</button>
+          <button type="submit" className={action.type === "deactivate" ? "btn btn-primary btn-danger" : "btn btn-primary"} disabled={submitting}>{submitting ? "Salvando..." : action.type === "create" ? "Criar usuário" : action.type === "reset" ? "Redefinir senha" : titles[action.type]}</button>
         </footer>
       </form>
     </dialog>

@@ -2,7 +2,7 @@ import AppRouter from "./app/router";
 
 import {
   useAuth,
-} from "./app/providers";
+} from "./app/auth";
 
 import SessionSkeleton from "./shared/components/SessionSkeleton";
 

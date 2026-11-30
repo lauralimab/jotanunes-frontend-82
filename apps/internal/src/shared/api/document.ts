@@ -1,7 +1,6 @@
 
 import type {
   Document,
-  DocumentListResponse,
   DocumentListFilters,
   DocumentPageResponse,
   DocumentRecord,
@@ -12,78 +11,36 @@ import type {
 
 import { requestApi, jsonRequest } from "./client";
 import ApiError from "./ApiError";
-import { getSupplyRequests } from "./supplyRequest";
+import { getAllWorkSiteSupplyRequests } from "./supplyRequest";
+import { assertPositiveId, loadAllPages } from "./queryIntegrity";
 import type { SupplyRequest } from "../types/supplyRequest";
+import type { ChecklistDocumentItem, ComplianceChecklist } from "../types/compliance";
+import type { DocumentScope } from '../types/workSiteRelationships';
 
 const base = "/api/Document";
 const PAGE_SIZE = 5;
 const REQUEST_QUERY_CONCURRENCY = 5;
 type DocumentOrder = { orderBy: DocumentOrderByCode; orderDirection: OrderDirectionCode };
 
-type PagedItems<T> = {
-  items: T[] | null;
-  currentPage: number;
-  totalPages: number;
-  pageSize: number;
-  totalCount: number;
-};
-
-function invalidPage(resource: string): never {
-  throw new ApiError("invalid-response", `A resposta paginada de ${resource} est\u00e1 incompleta ou inv\u00e1lida.`);
+/** Global supplier documents or the verified worksite/supplier intersection. */
+export async function getDocumentsForScope(scope: DocumentScope, signal?: AbortSignal, order?: DocumentOrder): Promise<DocumentRecord[]> {
+  if (scope.companyId !== undefined) assertPositiveId(scope.companyId, 'fornecedor');
+  if (scope.workSiteId !== undefined) {
+    assertPositiveId(scope.workSiteId, 'obra');
+    const documents = await getDocumentsForWorkSite(scope.workSiteId, signal, order);
+    signal?.throwIfAborted();
+    return scope.companyId === undefined ? documents : documents.filter(document => document.companyId === scope.companyId);
+  }
+  assertPositiveId(scope.companyId!, 'fornecedor');
+  return getDocumentsForCompany(scope.companyId!, signal, order);
 }
 
-async function loadAllPages<T extends { id: number }>(
-  fetchPage: (pageNumber: number, pageSize: number) => Promise<PagedItems<T>>,
-  resource: string,
-): Promise<T[]> {
-  const first = await fetchPage(1, PAGE_SIZE);
-  const expectedTotalCount = first.totalCount;
-  const expectedTotalPages = first.totalPages;
-
-  if (
-    !Number.isInteger(expectedTotalCount) || expectedTotalCount < 0 ||
-    !Number.isInteger(expectedTotalPages) || expectedTotalPages < 0 ||
-    !Number.isInteger(first.pageSize) || first.pageSize < 0 ||
-    (expectedTotalCount > 0 && first.pageSize === 0) ||
-    !Number.isInteger(first.currentPage) ||
-    (first.currentPage !== 1 && !(expectedTotalCount === 0 && first.currentPage === 0))
-  ) {
-    invalidPage(resource);
-  }
-
-  if (expectedTotalCount === 0) {
-    if (first.items != null && (!Array.isArray(first.items) || first.items.length > 0)) invalidPage(resource);
-    if (expectedTotalPages > 1) invalidPage(resource);
-    return [];
-  }
-
-  if (expectedTotalPages < 1 || !Array.isArray(first.items) || first.items.length === 0) invalidPage(resource);
-
-  const items: T[] = [];
-  const ids = new Set<number>();
-
-  for (let pageNumber = 1; pageNumber <= expectedTotalPages; pageNumber += 1) {
-    const page = pageNumber === 1 ? first : await fetchPage(pageNumber, PAGE_SIZE);
-    if (
-      page.currentPage !== pageNumber ||
-      page.totalPages !== expectedTotalPages ||
-      page.totalCount !== expectedTotalCount ||
-      page.pageSize !== first.pageSize ||
-      !Array.isArray(page.items) ||
-      (pageNumber < expectedTotalPages && page.items.length === 0)
-    ) {
-      invalidPage(resource);
-    }
-
-    for (const item of page.items) {
-      if (!Number.isSafeInteger(item.id) || ids.has(item.id)) invalidPage(resource);
-      ids.add(item.id);
-      items.push(item);
-    }
-  }
-
-  if (items.length !== expectedTotalCount) invalidPage(resource);
-  return items;
+/** Recheck applicability and the decision state immediately before a mutation. */
+export async function decideDocumentInScope(scope: DocumentScope, id: number, decision: 'approve' | 'reject', reason?: string) {
+  const document = (await getDocumentsForScope(scope)).find(item => item.id === id);
+  if (!document || document.status !== 1) throw new ApiError('invalid-response', 'O documento não está pendente ou não pertence a este contexto. Atualize a consulta.');
+  if (decision === 'reject' && !reason?.trim()) throw new ApiError('invalid-response', 'Informe o motivo da reprovação.');
+  return decision === 'approve' ? approveDocument(id) : rejectDocument(id, reason!.trim());
 }
 
 function documentQuery(filters: DocumentListFilters): string {
@@ -139,6 +96,7 @@ export async function getDocumentsForCompany(
   const documents = await loadAllPages<DocumentRecord>(
       (pageNumber, pageSize) => getDocumentsPage({ companyId, pageNumber, pageSize, ...order }, signal),
     "documentos do fornecedor",
+    signal,
   );
 
   if (documents.some(document => document.companyId !== companyId)) {
@@ -148,7 +106,53 @@ export async function getDocumentsForCompany(
   return documents;
 }
 
-/** Returns all documents supported by the direct worksite and verified request links. */
+type ChecklistDocumentLink = {
+  requestId: number;
+  companyId: number;
+  documentTypeId: number;
+  workerId: number | null;
+};
+
+function invalidDocumentLink(): never {
+  throw new ApiError("invalid-response", "A API retornou um vínculo documental incompleto ou incompatível com a obra.");
+}
+
+function checklistLinks(checklist: ComplianceChecklist, request: SupplyRequest): Map<number, ChecklistDocumentLink[]> {
+  if (!checklist || checklist.supplyRequestId !== request.id || checklist.workSiteId !== request.workSiteId || checklist.companyId !== request.companyId) {
+    invalidDocumentLink();
+  }
+
+  const links = new Map<number, ChecklistDocumentLink[]>();
+  function addItems(items: ChecklistDocumentItem[] | null, workerId: number | null) {
+    if (items === null) return;
+    if (!Array.isArray(items)) invalidDocumentLink();
+    for (const item of items) {
+      if (!item || !Number.isSafeInteger(item.documentTypeId) || item.documentTypeId <= 0) invalidDocumentLink();
+      if (item.documentId === null) continue;
+      if (!Number.isSafeInteger(item.documentId) || item.documentId <= 0) invalidDocumentLink();
+      const link = { requestId: request.id, companyId: request.companyId, documentTypeId: item.documentTypeId, workerId };
+      links.set(item.documentId, [...(links.get(item.documentId) ?? []), link]);
+    }
+  }
+
+  addItems(checklist.onboardingItems, null);
+  addItems(checklist.recurringCompanyItems, null);
+  if (checklist.workers !== null) {
+    if (!Array.isArray(checklist.workers)) invalidDocumentLink();
+    for (const worker of checklist.workers) {
+      if (!worker || !Number.isSafeInteger(worker.workerId) || worker.workerId <= 0) invalidDocumentLink();
+      addItems(worker.onboardingItems, worker.workerId);
+      addItems(worker.items, worker.workerId);
+    }
+  }
+  return links;
+}
+
+function matchesChecklistLink(document: DocumentRecord, link: ChecklistDocumentLink) {
+  return document.companyId === link.companyId && document.documentTypeId === link.documentTypeId && document.workerId === link.workerId;
+}
+
+/** Returns direct documents, verified request documents and explicitly reused checklist documents. */
 export async function getDocumentsForWorkSite(
   workSiteId: number,
   signal?: AbortSignal,
@@ -162,73 +166,106 @@ export async function getDocumentsForWorkSite(
     loadAllPages<DocumentRecord>(
       (pageNumber, pageSize) => getDocumentsPage({ workSiteId, pageNumber, pageSize, ...order }, signal),
       "documentos da obra",
+      signal,
     ),
-    loadAllPages<SupplyRequest>(
-      (pageNumber, pageSize) => getSupplyRequests({ workSiteId, pageNumber, pageSize }),
-      "solicita\u00e7\u00f5es da obra",
-    ),
+    getAllWorkSiteSupplyRequests(workSiteId, { pageSize: PAGE_SIZE }, signal),
   ]);
 
-  if (workSiteRequests.some(request => request.workSiteId !== workSiteId)) {
+  if (workSiteRequests.some(request => request.workSiteId !== workSiteId || !Number.isSafeInteger(request.companyId) || request.companyId <= 0)) {
     throw new ApiError("invalid-response", "A API retornou uma solicita\u00e7\u00e3o sem v\u00ednculo confirmado com a obra.");
   }
 
-  // Include direct links and every document belonging to suppliers associated via requests.
+  const requestDocuments: { request: SupplyRequest; documents: DocumentRecord[] }[] = [];
+  const reusedLinks = new Map<number, ChecklistDocumentLink[]>();
+  for (let index = 0; index < workSiteRequests.length; index += REQUEST_QUERY_CONCURRENCY) {
+    signal?.throwIfAborted();
+    const batch = await Promise.all(workSiteRequests.slice(index, index + REQUEST_QUERY_CONCURRENCY).map(async request => {
+      const documents = await loadAllPages<DocumentRecord>(
+        (pageNumber, pageSize) => getDocumentsPage({ supplyRequestId: request.id, pageNumber, pageSize, ...order }, signal),
+        "documentos da solicitação",
+        signal,
+      );
+      signal?.throwIfAborted();
+      const checklist = await requestApi<ComplianceChecklist>(
+        `${base}/checklist/${request.id}`,
+        "Não foi possível comprovar os documentos reutilizados nesta obra.",
+        { method: "GET", signal },
+      );
+      signal?.throwIfAborted();
+      return { request, documents, links: checklistLinks(checklist, request) };
+    }));
+    for (const { request, documents, links } of batch) {
+      requestDocuments.push({ request, documents });
+      for (const [id, references] of links) reusedLinks.set(id, [...(reusedLinks.get(id) ?? []), ...references]);
+    }
+  }
+
+  // A checklist is evidence of reuse even when the original document belongs to another worksite/request.
   const documentsById = new Map<number, DocumentRecord>();
+  const requestsById = new Map(workSiteRequests.map(request => [request.id, request]));
+  function hasReuse(document: DocumentRecord, requestId?: number) {
+    return (reusedLinks.get(document.id) ?? []).some(link =>
+      (requestId === undefined || link.requestId === requestId) && matchesChecklistLink(document, link));
+  }
+  function add(document: DocumentRecord) {
+    documentsById.set(document.id, documentsById.get(document.id) ?? document);
+  }
   for (const document of directDocuments) {
-    if (document.workSiteId === workSiteId) {
-      documentsById.set(document.id, document);
-    } else if (document.workSiteId !== null) {
-      throw new ApiError("invalid-response", "A API retornou um documento associado a outra obra no filtro direto.");
+    const request = document.supplyRequestId === null ? undefined : requestsById.get(document.supplyRequestId);
+    const linkedRequest = document.workSiteId === null && request !== undefined && document.companyId === request.companyId;
+    if (document.workSiteId !== workSiteId && !linkedRequest && !hasReuse(document)) invalidDocumentLink();
+    add(document);
+  }
+  for (const { request, documents } of requestDocuments) {
+    for (const document of documents) {
+      const linkedRequest = document.supplyRequestId === request.id && document.companyId === request.companyId &&
+        (document.workSiteId === null || document.workSiteId === workSiteId);
+      if (!linkedRequest && !hasReuse(document, request.id)) invalidDocumentLink();
+      add(document);
     }
   }
 
-  const companyIds = [...new Set(workSiteRequests.map(request => request.companyId))];
-  for (let index = 0; index < companyIds.length; index += REQUEST_QUERY_CONCURRENCY) {
-    const companyBatch = companyIds.slice(index, index + REQUEST_QUERY_CONCURRENCY);
-    const companyDocuments = await Promise.all(companyBatch.map(companyId => getDocumentsForCompany(companyId, signal, order)));
-    for (const documents of companyDocuments) {
-      for (const document of documents) {
-        documentsById.set(document.id, documentsById.get(document.id) ?? document);
-      }
-    }
+  const missingIds = [...reusedLinks.keys()].filter(id => !documentsById.has(id));
+  for (let index = 0; index < missingIds.length; index += REQUEST_QUERY_CONCURRENCY) {
+    signal?.throwIfAborted();
+    const documents = await Promise.all(missingIds.slice(index, index + REQUEST_QUERY_CONCURRENCY).map(id => getDocumentById(id, signal)));
+    signal?.throwIfAborted();
+    documents.forEach((document, offset) => {
+      if (!document || document.id !== missingIds[index + offset]) invalidDocumentLink();
+      add(document);
+    });
   }
-
+  for (const [id, links] of reusedLinks) {
+    const document = documentsById.get(id);
+    if (!document || links.some(link => !matchesChecklistLink(document, link))) invalidDocumentLink();
+  }
+  signal?.throwIfAborted();
   return [...documentsById.values()];
 }
 
-// Listar documentos
-export async function getDocuments(): Promise<Document[]> {
-  const response = await requestApi<DocumentListResponse>(
-    base,
-    "Não foi possível listar os documentos.",
-    { method: "GET" }
-  );
-
-  return response.items;
-}
-
-// Consultar documento pelo ID
-export function getDocumentById(id: number): Promise<Document> {
+export function getDocumentById(id: number, signal?: AbortSignal): Promise<Document> {
   return requestApi<Document>(
     `${base}/${id}`,
     "Não foi possível consultar o documento.",
-    { method: "GET" }
+    { method: "GET", signal }
   );
 }
 
-// Consultar resultado da análise automática
-export function getDocumentAnalysis(
-  id: number
+export async function getDocumentAnalysis(
+  id: number, signal?: AbortSignal
 ): Promise<DocumentAnalysisResult> {
-  return requestApi<DocumentAnalysisResult>(
+  assertPositiveId(id, 'documento');
+  signal?.throwIfAborted();
+  const analysis = await requestApi<DocumentAnalysisResult>(
     `${base}/${id}/analysis`,
     "Não foi possível carregar a análise automática.",
-    { method: "GET" }
+    { method: "GET", signal }
   );
+  signal?.throwIfAborted();
+  if (!analysis || analysis.documentId !== id) throw new ApiError('invalid-response', 'A análise retornada não corresponde ao documento solicitado.');
+  return analysis;
 }
 
-// Aprovar documento
 export function approveDocument(id: number): Promise<void> {
   return requestApi<void>(
     `${base}/${id}/approve`,
@@ -238,7 +275,6 @@ export function approveDocument(id: number): Promise<void> {
   );
 }
 
-// Reprovar documento com justificativa
 export function rejectDocument(
   id: number,
   reason: string
@@ -251,9 +287,8 @@ export function rejectDocument(
   );
 }
 
-// Baixar documento original (PDF ou outro arquivo)
 export async function downloadDocument(
-  id: number
+  id: number, signal?: AbortSignal
 ): Promise<Blob> {
   const apiUrl = import.meta.env.VITE_API_URL
     ?.trim()
@@ -270,9 +305,10 @@ export async function downloadDocument(
 
   try {
     response = await fetch(
-      `${apiUrl}${base}/${id}/download`
+      `${apiUrl}${base}/${id}/download`, { signal }
     );
-  } catch {
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
     throw new ApiError(
       "connection",
       "Não foi possível conectar ao serviço de documentos."

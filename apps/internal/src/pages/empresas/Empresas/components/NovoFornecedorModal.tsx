@@ -1,5 +1,7 @@
+import { useConfirmation } from '../../../../shared/components/confirmationContext';
+import { useFormOperation } from "../../../../app/workSite/useOperation";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type InputHTMLAttributes } from "react";
-import { createCompany, updateCompany } from "../../../../shared/api/company";
+import { assertCompanyIdentity, createCompany, getCompany, updateCompany } from "../../../../shared/api/company";
 import { getAddressByCep, type CepAddress } from "../../../../shared/api/cep";
 import type { Company, CompanyCreateRequest, CompanyUpdateRequest, SupplierType } from "../../../../shared/types/company";
 import Icon from "../../../../shared/components/Icon";
@@ -13,6 +15,7 @@ type Props = {
   onClose: () => void;
   onSaved: (company: Company) => void;
   initialCompany?: Company;
+  expectedCompanyId?: number;
 };
 
 const MAX_TEXT_LENGTH = 100;
@@ -125,7 +128,7 @@ function validateFields(data: FormData, fields: string[], withoutNumber = false)
       errors[name] = "Informe um CEP com 8 dígitos.";
     } else if (name === "number" && !/^\d+$/.test(text) && !(withoutNumber && text === "S/N")) {
       errors[name] = "Digite apenas números ou marque a opção Sem número.";
-    } else if (name === "supplierType" && !["1", "2"].includes(text)) {
+    } else if (name === "supplierType" && !["1", "2", "3"].includes(text)) {
       errors[name] = "Selecione um tipo de fornecedor válido.";
     } else if (name === "state" && !states.includes(text)) {
       errors[name] = "Selecione uma UF válida.";
@@ -134,7 +137,10 @@ function validateFields(data: FormData, fields: string[], withoutNumber = false)
   return errors;
 }
 
-export default function NovoFornecedorModal({ onClose, onSaved, initialCompany }: Props) {
+export default function NovoFornecedorModal({ onClose, onSaved, initialCompany, expectedCompanyId = initialCompany?.id }: Props) {
+  const confirm = useConfirmation();
+  const [dirty, setDirty] = useState(false);
+  const { run: runOperation, finish: finishOperation } = useFormOperation(dirty);
   const isEditing = Boolean(initialCompany);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const submittingRef = useRef(false);
@@ -160,6 +166,7 @@ export default function NovoFornecedorModal({ onClose, onSaved, initialCompany }
   useEffect(() => () => cepRequestRef.current?.abort(), []);
 
   function changeAddress(name: keyof typeof address, value: string) {
+    setDirty(true);
     editedAddressRef.current.add(name);
     setAddress(current => ({ ...current, [name]: value }));
     setFieldErrors(current => ({ ...current, [name]: "" }));
@@ -230,13 +237,21 @@ export default function NovoFornecedorModal({ onClose, onSaved, initialCompany }
     field?.focus();
   }, [step]);
 
-  function close() {
-    if (!submittingRef.current) onClose();
+  async function close() {
+    if (!submittingRef.current && (!dirty || (await confirm("Descartar alterações do fornecedor?")))) {
+      if (submittingRef.current || !finishOperation()) return;
+      setDirty(false);
+      onClose();
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submittingRef.current) return;
+    if (initialCompany) {
+      try { assertCompanyIdentity(initialCompany, expectedCompanyId!); }
+      catch (cause) { setError(cause instanceof Error ? cause.message : 'Cadastro inconsistente.'); return; }
+    }
     const form = event.currentTarget;
     const data = new FormData(form);
     if (withoutNumber) data.set("number", "S/N");
@@ -289,13 +304,20 @@ export default function NovoFornecedorModal({ onClose, onSaved, initialCompany }
     setIsSubmitting(true);
     setError("");
     try {
-      const company = initialCompany
-        ? await updateCompany(initialCompany.id, updatePayload)
-        : await createCompany({
+      const company = await runOperation(async () => {
+        if (initialCompany) {
+          assertCompanyIdentity(initialCompany, expectedCompanyId!);
+          await getCompany(expectedCompanyId!);
+          return updateCompany(expectedCompanyId!, updatePayload);
+        }
+        return createCompany({
           ...updatePayload,
           cnpj,
           supplierType: Number(text("supplierType")) as SupplierType,
         } satisfies CompanyCreateRequest);
+      });
+      finishOperation();
+      setDirty(false);
       onSaved(company);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Falha ao salvar os dados do fornecedor. Tente novamente.");
@@ -316,7 +338,7 @@ export default function NovoFornecedorModal({ onClose, onSaved, initialCompany }
             <p id="novo-fornecedor-description">{isEditing ? "Atualize os dados do fornecedor." : "Preencha os dados abaixo para cadastrar o fornecedor."}</p>
           </div>
         </div>
-        <button type="button" className="btn btn-ghost btn-icon" aria-label={isEditing ? "Fechar edição" : "Fechar cadastro"} onClick={close} disabled={isSubmitting}><Icon name="x" size={18} /></button>
+        <button type="button" className="btn btn-ghost btn-icon btn-return" aria-label={isEditing ? "Fechar edição" : "Fechar cadastro"} onClick={close} disabled={isSubmitting}><Icon name="x" size={18} /></button>
       </header>
       <ol className={styles.steps} aria-label="Etapas do cadastro">
         {steps.map((label, index) => (
@@ -327,6 +349,7 @@ export default function NovoFornecedorModal({ onClose, onSaved, initialCompany }
         ))}
       </ol>
       <form noValidate className={styles.form} onSubmit={handleSubmit} aria-busy={isSubmitting} onInput={event => {
+        setDirty(true);
         const target = event.target;
         if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) {
           const name = target.name;
@@ -341,9 +364,9 @@ export default function NovoFornecedorModal({ onClose, onSaved, initialCompany }
               <Field label="CNPJ" name="cnpj" error={fieldErrors.cnpj} placeholder="00.000.000/0000-00" inputMode="numeric" onChange={handleCnpjChange} defaultValue={initialCompany ? maskCnpj(initialCompany.cnpj) : undefined} disabled={isSubmitting || isEditing} autoFocus />
               <div className={styles.field}><span>Tipo de fornecedor *</span>
                 <Select name="supplierType" label="Tipo de fornecedor" placeholder="Selecione o tipo" required disabled={isSubmitting} defaultValue={initialCompany ? String(initialCompany.supplierType) : undefined}
-                  options={[{ value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }]}
+                  options={[{ value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }, { value: "3", label: "Material e mão de obra" }]}
                   invalid={Boolean(fieldErrors.supplierType)} describedBy={fieldErrors.supplierType ? "supplierType-error" : undefined}
-                  onChange={() => setFieldErrors(current => ({ ...current, supplierType: "" }))} />
+                  onChange={() => { setDirty(true); setFieldErrors(current => ({ ...current, supplierType: "" })); }} />
                 {fieldErrors.supplierType && <span id="supplierType-error" className={styles.fieldError}>{fieldErrors.supplierType}</span>}
               </div>
               <Field label="Razão social" placeholder="Ex.: Jotanunes Construtora Ltda." name="corporateName" error={fieldErrors.corporateName} autoComplete="organization" defaultValue={initialCompany?.corporateName} />
@@ -384,9 +407,9 @@ export default function NovoFornecedorModal({ onClose, onSaved, initialCompany }
           </fieldset>
         </div>
         <footer className={styles.footer}>
-          <button type="button" className="btn btn-secondary" onClick={close} disabled={isSubmitting}>Cancelar</button>
+          <button type="button" className="btn btn-secondary btn-return" onClick={close} disabled={isSubmitting}>Cancelar</button>
           <div className={styles.navigation}>
-            {step > 0 && <button type="button" className="btn btn-secondary" disabled={isSubmitting} onClick={() => { setStep(current => current - 1); setFieldErrors({}); setError(""); }}>Voltar</button>}
+            {step > 0 && <button type="button" className="btn btn-secondary btn-return" disabled={isSubmitting} onClick={() => { setStep(current => current - 1); setFieldErrors({}); setError(""); }}>Voltar</button>}
             <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
               {step === steps.length - 1 && <Icon name={isEditing ? "check" : "plus"} size={15} />}
               {isSubmitting ? (isEditing ? "Salvando..." : "Cadastrando...") : step === steps.length - 1 ? (isEditing ? "Salvar alterações" : "Cadastrar fornecedor") : "Continuar"}

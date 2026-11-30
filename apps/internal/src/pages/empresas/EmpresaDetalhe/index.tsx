@@ -1,3 +1,4 @@
+import Breadcrumb, { type BreadcrumbItem } from "../../../shared/components/Breadcrumb";
 import {
   useEffect,
   useState,
@@ -5,7 +6,9 @@ import {
 
 import {
   getCompany,
+  assertCompanyIdentity,
 } from "../../../shared/api/company";
+import ApiError from '../../../shared/api/ApiError';
 
 import type {
   Company,
@@ -34,6 +37,7 @@ import type {
 } from "../../../shared/types/portal";
 
 type Props = {
+  breadcrumbParents?: BreadcrumbItem[];
   onNav: (
     screen: Screen,
   ) => void;
@@ -51,6 +55,7 @@ type Props = {
   initialDocumentOrder?: "asc" | "desc";
   initialDocumentSort?: "document" | "supplier" | "status";
   initialSection?: SupplierDetailSection;
+  workSiteId: number;
 };
 
 const statuses = {
@@ -440,6 +445,7 @@ function CompanyDetailsSkeleton() {
 }
 
 export default function EmpresaDetalhePage({
+  breadcrumbParents = [{ label: "Fornecedores", to: "/fornecedores" }],
   onNav,
   companyId,
   editOnOpen,
@@ -450,6 +456,7 @@ export default function EmpresaDetalhePage({
   initialDocumentOrder,
   initialDocumentSort,
   initialSection,
+  workSiteId,
 }: Props) {
   const [
     result,
@@ -484,6 +491,7 @@ export default function EmpresaDetalhePage({
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
 
     if (
       companyId === null
@@ -493,7 +501,7 @@ export default function EmpresaDetalhePage({
       };
     }
 
-    getCompany(companyId)
+    getCompany(companyId, controller.signal)
       .then(
         (company) => {
           if (active) {
@@ -524,6 +532,7 @@ export default function EmpresaDetalhePage({
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [companyId]);
 
@@ -586,9 +595,10 @@ export default function EmpresaDetalhePage({
   function handleUpdated(
     updated: Company,
   ) {
+    assertCompanyIdentity(updated, companyId!);
     setResult({
       companyId:
-        updated.id,
+        companyId!,
       company:
         updated,
       error: "",
@@ -607,60 +617,10 @@ export default function EmpresaDetalhePage({
 
   return (
     <>
-      <Header
-        title="Detalhes do Fornecedor"
-        actions={
-          <>
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() =>
-                onNav(
-                  "admin-suppliers",
-                )
-              }
-            >
-              ← Voltar
-            </button>
-
-            {company && (
-              <>
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={() =>
-                    setLocalEditOpen(
-                      true,
-                    )
-                  }
-                >
-                  <Icon
-                    name="edit"
-                    size={14}
-                  />
-                  Editar fornecedor
-                </button>
-
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() =>
-                    setShowDeleteModal(
-                      true,
-                    )
-                  }
-                >
-                  <Icon
-                    name="trash"
-                    size={14}
-                  />
-                  Excluir fornecedor
-                </button>
-              </>
-            )}
-          </>
-        }
-      />
+      <Header title="Detalhes do Fornecedor" />
 
       <PageWrapper>
+        <Breadcrumb loading={loading} items={[...breadcrumbParents, { label: company?.corporateName || company?.tradeName || "Fornecedor" }]} />
         {loading ? (
           <CompanyDetailsSkeleton />
         ) : error ? (
@@ -671,24 +631,17 @@ export default function EmpresaDetalhePage({
             >
               {error}{" "}
 
-              <button
-                className="btn btn-secondary btn-sm"
-                onClick={() =>
-                  onNav(
-                    "admin-suppliers",
-                  )
-                }
-              >
-                Voltar para
-                fornecedores
-              </button>
+
             </div>
           ) : (
+            <>
+            {result?.cause instanceof ApiError && result.cause.kind === 'invalid-response' && <p className="card" role="alert">{error}</p>}
             <ErrorState
               error={
                 result?.cause
               }
             />
+            </>
           )
         ) : company ? (
           <>
@@ -781,7 +734,7 @@ export default function EmpresaDetalhePage({
                     {company.supplierType ===
                       1
                       ? "Material"
-                      : "Mão de obra"}
+                      : company.supplierType === 3 ? "Material e mão de obra" : "Mão de obra"}
                   </span>
                 </div>
 
@@ -825,6 +778,14 @@ export default function EmpresaDetalhePage({
                     )}
                   />
                 </div>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", alignSelf: "center", justifyContent: "center", gap: 8, marginLeft: "auto", maxWidth: "100%" }}>
+                <button type="button" className="btn btn-secondary btn-sm btn-page-action" onClick={() => setLocalEditOpen(true)}>
+                  <Icon name="edit" size={14} />Editar fornecedor
+                </button>
+                <button type="button" className="btn btn-primary btn-sm btn-page-action btn-danger" onClick={() => setShowDeleteModal(true)}>
+                  <Icon name="trash" size={14} />Excluir fornecedor
+                </button>
               </div>
             </div>
 
@@ -963,6 +924,7 @@ export default function EmpresaDetalhePage({
             <SupplierDetailsSections
               key={`supplier-${company.id}`}
               companyId={company.id}
+              workSiteId={workSiteId}
               supplierType={company.supplierType}
               initialSearch={initialDocumentSearch}
               initialPage={initialDocumentPage}
@@ -978,6 +940,7 @@ export default function EmpresaDetalhePage({
       {company &&
         editOpen && (
           <NovoFornecedorModal
+            expectedCompanyId={companyId!}
             initialCompany={
               company
             }
@@ -993,6 +956,7 @@ export default function EmpresaDetalhePage({
       {company &&
         showDeleteModal && (
           <ExcluirFornecedorModal
+            expectedCompanyId={companyId!}
             company={company}
             onClose={() =>
               setShowDeleteModal(

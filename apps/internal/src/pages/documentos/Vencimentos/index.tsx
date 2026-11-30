@@ -1,60 +1,44 @@
-import Header from "../../../shared/components/Header";
-import Icon from "../../../shared/components/Icon";
-import TableActions from "../../../shared/components/TableActions";
-import PageWrapper from "../../../shared/components/PageWrapper";
-import StatusBadge from "../../../shared/components/StatusBadge";
-import type { DocStatus } from "../../../shared/types/portal";
-import { MOCK_SUPPLIERS } from "../../../shared/mocks/portal";
+import { useCallback, useState } from 'react';
+import { useWorkSite } from '../../../app/workSite/context';
+import { getDocumentsForWorkSite } from '../../../shared/api/document';
+import { assessExpiration } from '../../../shared/domain/expiration';
+import useScopedQuery from '../../../shared/hooks/useScopedQuery';
+import Header from '../../../shared/components/Header';
+import PageWrapper from '../../../shared/components/PageWrapper';
+import Skeleton from '../../../shared/components/Skeleton';
+import ErrorState from '../../../shared/components/ErrorState';
+import TablePagination from '../../../shared/components/TablePagination';
 
-export default function VencimentosPage() {
-  const items = [
-    { doc: "ASO — Carlos Souza",         supplier: "TechClean Terceirizados",    validity: "01/08/2026", days: -14, status: "expired"   as DocStatus },
-    { doc: "Certidão Negativa FGTS",      supplier: "Serviços e Logística SA",    validity: "10/10/2026", days: 26,  status: "pending"   as DocStatus },
-    { doc: "Certidão Negativa Municipal", supplier: "Vigilância Suprema Eireli",  validity: "18/10/2026", days: 34,  status: "pending"   as DocStatus },
-    { doc: "NR-35 — João Ferreira",       supplier: "Serviços e Logística SA",    validity: "30/11/2026", days: 77,  status: "approved"  as DocStatus },
-    { doc: "Contrato Social",             supplier: "Facilities Total ME",        validity: "15/10/2026", days: 31,  status: "approved"  as DocStatus },
-  ];
-  return (
-    <>
-      <Header title="Vencimentos" subtitle="Controle de validade dos documentos" />
-      <PageWrapper>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, marginBottom: 24 }}>
-          {[{ label: "Vencidos", value: 3, color: "#dc2626", bg: "#fee2e2" }, { label: "Vence em 30 dias", value: 5, color: "#d97706", bg: "#fff7ed" }, { label: "Vence em 60 dias", value: 8, color: "#ca8a04", bg: "#fef9c3" }, { label: "Em dia", value: 42, color: "#16a34a", bg: "#dcfce7" }].map(s => (
-            <div key={s.label} className="stat-card" style={{ flex: 1 }}>
-              <div className="label">{s.label}</div>
-              <div className="value" style={{ color: s.color }}>{s.value}</div>
-            </div>
-          ))}
-        </div>
-        <div className="card table-card" style={{ padding: 0, overflow: "hidden" }}>
-          <div style={{ padding: "16px 20px", borderBottom: "1px solid rgba(15, 23, 42, 0.06)", display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <select className="select-base"><option>Somente vencidos</option><option>Próximos 7 dias</option><option>Próximos 30 dias</option><option>Próximos 60 dias</option><option>Todos</option></select>
-            <select className="select-base"><option>Todos os fornecedores</option>{MOCK_SUPPLIERS.map(s => <option key={s.id}>{s.name}</option>)}</select>
-            <button className="btn btn-secondary"><Icon name="refresh" size={14} />Atualizar</button>
-          </div>
-          <div style={{ overflowX: "auto" }}>
-<table className="table-base">
-            <thead><tr><th>Documento</th><th>Fornecedor</th><th>Validade</th><th>Situação</th><th>Status</th><th>Ação</th></tr></thead>
-            <tbody>
-              {items.map((it, i) => (
-                <tr key={i}>
-                  <td style={{ fontWeight: 600 }}>{it.doc}</td>
-                  <td>{it.supplier}</td>
-                  <td style={{ color: it.days < 0 ? "#dc2626" : "#374151", fontWeight: it.days < 0 ? 600 : 400 }}>{it.validity}</td>
-                  <td>
-                    <span className={`badge ${it.days < 0 ? "badge-danger" : it.days <= 30 ? "badge-orange" : "badge-gray"}`}>
-                      {it.days < 0 ? `${Math.abs(it.days)}d em atraso` : `${it.days}d restantes`}
-                    </span>
-                  </td>
-                  <td><StatusBadge status={it.status} /></td>
-                  <td><TableActions actions={[{ label: "Notificar", icon: "bell" }]} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        </div>
-      </PageWrapper>
-    </>
-  );
+export default function VencimentosPage({ onAnalyze }: { onAnalyze?: (id: number) => void }) {
+  const { activeWorkSiteId } = useWorkSite();
+  const [version, setVersion] = useState(0);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+  const query = useCallback(async (signal: AbortSignal) => {
+    if (!activeWorkSiteId) throw new Error('Selecione uma obra.');
+    return getDocumentsForWorkSite(activeWorkSiteId, signal);
+  }, [activeWorkSiteId]);
+  const result = useScopedQuery(String(activeWorkSiteId) + ':' + version, query);
+  const all = (result.data ?? []).map(document => ({ document, assessment: assessExpiration(document) }));
+  const items = all.filter(item => (filter === 'all' || item.assessment.state === filter) &&
+    [item.document.documentTypeName, item.document.companyCorporateName].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
+  const totalPages = Math.ceil(items.length / 5);
+  const safePage = Math.min(page, Math.max(1, totalPages));
+  const stats = [{ label: 'Documentos da obra', count: all.length }, { label: 'Datas divergentes', count: all.filter(item => item.assessment.state === 'divergent').length }, { label: 'Sem validade informada', count: all.filter(item => item.assessment.state === 'missing').length }, { label: 'Aguardando validação', count: all.filter(item => item.assessment.state !== 'missing').length }];
+  return <><Header title="Vencimentos" subtitle="Controle de validade dos documentos da obra" /><PageWrapper>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>{stats.map(item => <div key={item.label} className="stat-card"><div className="label">{item.label}</div><div className="value"><Skeleton loading={result.loading} width={50} height={32}>{result.error ? '—' : item.count}</Skeleton></div></div>)}</div>
+    <section className="card table-card">
+      <p role="status">A fonte oficial e a precedência das datas ainda precisam ser definidas. Datas informadas, propostas e revisões são exibidas para conferência; nenhum documento é classificado como válido ou vencido sem essa definição.</p>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+        <input className="input-base" aria-label="Buscar documento ou fornecedor" placeholder="Buscar documento ou fornecedor" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+        <select className="select-base" aria-label="Situação da validade" value={filter} onChange={event => { setFilter(event.target.value); setPage(1); }}><option value="all">Todos</option><option value="divergent">Datas divergentes</option><option value="missing">Sem validade</option><option value="invalid">Datas inválidas</option><option value="unverified">Aguardando confirmação</option></select>
+        <button className="btn btn-secondary" onClick={() => setVersion(current => current + 1)}>Atualizar</button>
+      </div>
+      {result.error ? <ErrorState error={result.error} /> : <><div style={{ overflowX: 'auto' }}><table className="table-base"><thead><tr><th>Documento</th><th>Fornecedor</th><th>Data informada</th><th>Data para revisão</th><th>Revisão registrada em</th><th>Situação</th><th>Ação</th></tr></thead><tbody>
+        {result.loading ? <tr><td colSpan={7}><Skeleton width="100%" height={25} /></td></tr> : items.slice((safePage - 1) * 5, safePage * 5).map(({ document, assessment }) => <tr key={document.id}><td>{document.documentTypeName || document.originalFileName}</td><td>{document.companyCorporateName || '—'}</td><td>{document.expirationDate || '—'}</td><td>{document.expirationDateForReview || '—'}</td><td>{document.expirationDateReviewedAt ? new Date(document.expirationDateReviewedAt).toLocaleString('pt-BR') : '—'}</td><td>{assessment.label}</td><td><button className="btn btn-secondary btn-sm" onClick={() => onAnalyze?.(document.id)}>{document.status === 2 || document.status === 3 ? "Visualizar" : "Analisar"}</button></td></tr>)}
+        {!result.loading && !items.length && <tr><td colSpan={7}>Nenhum documento corresponde à consulta.</td></tr>}
+      </tbody></table></div><TablePagination ariaLabel="Páginas de documentos com validade" totalCount={items.length} currentPage={safePage} totalPages={totalPages} itemLabel="documento(s)" loading={result.loading} onPageChange={setPage} /></>}
+    </section>
+  </PageWrapper></>;
 }

@@ -3,7 +3,7 @@ import {
   useState,
 } from "react";
 
-import { useAuth } from "../../../app/providers";
+import { useAuth } from "../../../app/auth";
 
 import Header from "../../../shared/components/Header";
 import Icon from "../../../shared/components/Icon";

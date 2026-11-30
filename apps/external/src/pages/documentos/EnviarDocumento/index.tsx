@@ -1,3 +1,4 @@
+import Skeleton from "../../../shared/components/Skeleton";
 import {
   useEffect,
   useState,
@@ -10,7 +11,7 @@ import {
 
 import {
   useAuth,
-} from "../../../app/providers";
+} from "../../../app/auth";
 
 import Header from "../../../shared/components/Header";
 import Icon from "../../../shared/components/Icon";
@@ -295,7 +296,7 @@ export default function EnviarDocumentoPage({
     useState("");
 
   const [
-    isLoadingOptions,
+    loadingOptions,
     setIsLoadingOptions,
   ] =
     useState(true);
@@ -360,30 +361,16 @@ export default function EnviarDocumentoPage({
   ] =
     useState(false);
 
-  useEffect(() => {
-    if (
-      !isPendingContext
-    ) {
-      return;
+  const contextKey = JSON.stringify([isPendingContext, contextDocumentTypeId, contextSupplyRequestId, contextWorkerId]);
+  const [previousContextKey, setPreviousContextKey] = useState(contextKey);
+  if (previousContextKey !== contextKey) {
+    setPreviousContextKey(contextKey);
+    if (isPendingContext) {
+      setDocumentTypeId(contextDocumentTypeId);
+      setSupplyRequestId(contextSupplyRequestId);
+      setWorkerId(contextWorkerId);
     }
-
-    setDocumentTypeId(
-      contextDocumentTypeId,
-    );
-
-    setSupplyRequestId(
-      contextSupplyRequestId,
-    );
-
-    setWorkerId(
-      contextWorkerId,
-    );
-  }, [
-    isPendingContext,
-    contextDocumentTypeId,
-    contextSupplyRequestId,
-    contextWorkerId,
-  ]);
+  }
 
   const selectedDocumentType =
     documentTypes.find(
@@ -431,6 +418,33 @@ export default function EnviarDocumentoPage({
         ),
     );
 
+  const selectedRequestId = selectedRequest?.id;
+  const canLoadRequests = Boolean(accessToken && isRecurring && !isPendingContext);
+  const canLoadCompanyWorkers = Boolean(accessToken && workerRequired && !isRecurring && !isPendingContext);
+  const allocatedRequestId = accessToken && isRecurring && workerRequired && !isPendingContext ? selectedRequestId : undefined;
+  const loadContext = JSON.stringify([canLoadRequests, canLoadCompanyWorkers, allocatedRequestId]);
+  const [previousLoadContext, setPreviousLoadContext] = useState(loadContext);
+  if (previousLoadContext !== loadContext) {
+    setPreviousLoadContext(loadContext);
+    // Reset dependent options before rendering a different document/request context.
+    if (!canLoadRequests) {
+      setSupplyRequests([]);
+      setIsLoadingRequests(false);
+      setRequestsError("");
+    }
+    if (!canLoadCompanyWorkers) {
+      setCompanyWorkers([]);
+      setIsLoadingCompanyWorkers(false);
+      setWorkersError("");
+    }
+    if (!allocatedRequestId) {
+      setRequestWorkers([]);
+      setIsLoadingRequestWorkers(false);
+      setRequestWorkersError("");
+    }
+  }
+  const isLoadingOptions = Boolean(accessToken) && loadingOptions;
+
   const workerOptions =
     isRecurring
       ? requestWorkers
@@ -444,13 +458,7 @@ export default function EnviarDocumentoPage({
       : false;
 
   useEffect(() => {
-    if (!accessToken) {
-      setIsLoadingOptions(
-        false,
-      );
-
-      return;
-    }
+    if (!accessToken) return;
 
     let cancelled =
       false;
@@ -504,23 +512,7 @@ export default function EnviarDocumentoPage({
   ]);
 
   useEffect(() => {
-    if (
-      !accessToken ||
-      !isRecurring ||
-      isPendingContext
-    ) {
-      setSupplyRequests(
-        [],
-      );
-
-      setIsLoadingRequests(
-        false,
-      );
-
-      setRequestsError("");
-
-      return;
-    }
+    if (!accessToken || !isRecurring || isPendingContext) return;
 
     let cancelled =
       false;
@@ -576,24 +568,7 @@ export default function EnviarDocumentoPage({
   ]);
 
   useEffect(() => {
-    if (
-      !accessToken ||
-      !workerRequired ||
-      isRecurring ||
-      isPendingContext
-    ) {
-      setCompanyWorkers(
-        [],
-      );
-
-      setIsLoadingCompanyWorkers(
-        false,
-      );
-
-      setWorkersError("");
-
-      return;
-    }
+    if (!accessToken || !workerRequired || isRecurring || isPendingContext) return;
 
     let cancelled =
       false;
@@ -650,27 +625,7 @@ export default function EnviarDocumentoPage({
   ]);
 
   useEffect(() => {
-    if (
-      !accessToken ||
-      !isRecurring ||
-      !workerRequired ||
-      !selectedRequest ||
-      isPendingContext
-    ) {
-      setRequestWorkers(
-        [],
-      );
-
-      setIsLoadingRequestWorkers(
-        false,
-      );
-
-      setRequestWorkersError(
-        "",
-      );
-
-      return;
-    }
+    if (!accessToken || !isRecurring || !workerRequired || !selectedRequestId || isPendingContext) return;
 
     let cancelled =
       false;
@@ -736,7 +691,7 @@ export default function EnviarDocumentoPage({
 
     void loadAllocatedWorkers(
       accessToken,
-      selectedRequest.id,
+      selectedRequestId,
     );
 
     return () => {
@@ -746,7 +701,7 @@ export default function EnviarDocumentoPage({
     accessToken,
     isRecurring,
     workerRequired,
-    selectedRequest?.id,
+    selectedRequestId,
     isPendingContext,
   ]);
 
@@ -1010,7 +965,6 @@ export default function EnviarDocumentoPage({
         <div
           style={{
             width: "100%",
-            maxWidth: 700,
             margin: "0 auto",
           }}
         >
@@ -1128,9 +1082,9 @@ export default function EnviarDocumentoPage({
                             600,
                         }}
                       >
-                        {isLoadingOptions
-                          ? "Carregando..."
-                          : selectedDocumentType
+                        {isLoadingOptions ? (
+                          <span role="status" aria-label="Carregando documento" aria-busy="true"><Skeleton width={200} height={16} /></span>
+                        ) : selectedDocumentType
                             ?.name ??
                             "Documento não encontrado"}
                       </div>

@@ -1,3 +1,4 @@
+import LoadingField from "../../../../shared/components/LoadingField";
 
 import {
   DOCUMENT_CATEGORY,
@@ -102,28 +103,30 @@ export default function InformacoesDocumentoForm({
             Tipo de Documento *
           </label>
 
-          <select
-            id="document-type"
-            className="select-base"
-            value={documentTypeId}
-            disabled={isLoading}
-            onChange={(event) =>
-              onDocumentTypeChange(event.target.value)
-            }
-            style={{ width: "100%" }}
-          >
-            <option value="">
-              {isLoading
-                ? "Carregando tipos..."
-                : "Selecionar tipo..."}
-            </option>
-
-            {documentTypes.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
+          <LoadingField loading={isLoading} label="Carregando tipos de documento">
+            <select
+              id="document-type"
+              className="select-base"
+              value={documentTypeId}
+              disabled={isLoading}
+              onChange={(event) =>
+                onDocumentTypeChange(event.target.value)
+              }
+              style={{ width: "100%" }}
+            >
+              <option value="">
+                {isLoading
+                  ? "Carregando tipos..."
+                  : "Selecionar tipo..."}
               </option>
-            ))}
-          </select>
+
+              {documentTypes.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+            </select>
+          </LoadingField>
         </div>
 
         {isRecurring && (
@@ -141,36 +144,38 @@ export default function InformacoesDocumentoForm({
               Solicitação de Fornecimento *
             </label>
 
-            <select
-              id="supply-request"
-              className="select-base"
-              value={supplyRequestId}
-              disabled={isLoading || isLoadingRequests}
-              onChange={(event) =>
-                onSupplyRequestChange(event.target.value)
-              }
-              style={{ width: "100%" }}
-            >
-              <option value="">
-                {isLoadingRequests
-                  ? "Carregando solicitações..."
-                  : "Selecionar solicitação..."}
-              </option>
-
-              {supplyRequests.map((request) => (
-                <option
-                  key={request.id}
-                  value={request.id}
-                >
-                  {request.workSiteName}
-                  {" — "}
-                  {request.supplierTypeDescription}
-                  {" (#"}
-                  {request.id}
-                  {")"}
+            <LoadingField loading={isLoading || isLoadingRequests} label="Carregando solicitações de fornecimento">
+              <select
+                id="supply-request"
+                className="select-base"
+                value={supplyRequestId}
+                disabled={isLoading || isLoadingRequests}
+                onChange={(event) =>
+                  onSupplyRequestChange(event.target.value)
+                }
+                style={{ width: "100%" }}
+              >
+                <option value="">
+                  {isLoadingRequests
+                    ? "Carregando solicitações..."
+                    : "Selecionar solicitação..."}
                 </option>
-              ))}
-            </select>
+
+                {supplyRequests.map((request) => (
+                  <option
+                    key={request.id}
+                    value={request.id}
+                  >
+                    {request.workSiteName}
+                    {" — "}
+                    {request.supplierTypeDescription}
+                    {" (#"}
+                    {request.id}
+                    {")"}
+                  </option>
+                ))}
+              </select>
+            </LoadingField>
 
             {!isLoadingRequests &&
               supplyRequests.length === 0 && (
@@ -203,59 +208,65 @@ export default function InformacoesDocumentoForm({
           </label>
 
           {!selectedType ? (
-            <select
-              id="document-subject"
-              className="select-base"
-              disabled
-              style={{ width: "100%" }}
-            >
-              <option>Selecione o tipo primeiro</option>
-            </select>
-          ) : isCompanyDocument ? (
-            <select
-              id="document-subject"
-              className="select-base"
-              disabled
-              value="company"
-              style={{ width: "100%" }}
-            >
-              <option value="company">Empresa</option>
-            </select>
-          ) : isWorkerDocument ? (
-            <>
+            <LoadingField loading={isLoading} label="Carregando dados do destinatário">
               <select
                 id="document-subject"
                 className="select-base"
-                value={workerId}
-                disabled={
-                  isLoading ||
-                  isLoadingWorkers ||
-                  (isRecurring && !supplyRequestId)
-                }
-                onChange={(event) =>
-                  onWorkerChange(event.target.value)
-                }
+                disabled
                 style={{ width: "100%" }}
               >
-                <option value="">
-                  {isRecurring && !supplyRequestId
-                    ? "Selecione a solicitação primeiro"
-                    : isLoadingWorkers
-                      ? "Carregando funcionários..."
-                      : "Selecionar funcionário..."}
-                </option>
-
-                {workerOptions.map((worker) => (
-                  <option
-                    key={worker.id}
-                    value={worker.id}
-                  >
-                    {worker.name}
-                    {" — "}
-                    {worker.formattedCpf}
-                  </option>
-                ))}
+                <option>Selecione o tipo primeiro</option>
               </select>
+            </LoadingField>
+          ) : isCompanyDocument ? (
+            <LoadingField loading={isLoading} label="Carregando dados do destinatário">
+              <select
+                id="document-subject"
+                className="select-base"
+                disabled
+                value="company"
+                style={{ width: "100%" }}
+              >
+                <option value="company">Empresa</option>
+              </select>
+            </LoadingField>
+          ) : isWorkerDocument ? (
+            <>
+              <LoadingField loading={isLoading || isLoadingWorkers} label="Carregando dados do destinatário">
+                <select
+                  id="document-subject"
+                  className="select-base"
+                  value={workerId}
+                  disabled={
+                    isLoading ||
+                    isLoadingWorkers ||
+                    (isRecurring && !supplyRequestId)
+                  }
+                  onChange={(event) =>
+                    onWorkerChange(event.target.value)
+                  }
+                  style={{ width: "100%" }}
+                >
+                  <option value="">
+                    {isRecurring && !supplyRequestId
+                      ? "Selecione a solicitação primeiro"
+                      : isLoadingWorkers
+                        ? "Carregando funcionários..."
+                        : "Selecionar funcionário..."}
+                  </option>
+
+                  {workerOptions.map((worker) => (
+                    <option
+                      key={worker.id}
+                      value={worker.id}
+                    >
+                      {worker.name}
+                      {" — "}
+                      {worker.formattedCpf}
+                    </option>
+                  ))}
+                </select>
+              </LoadingField>
 
               {!isLoadingWorkers &&
                 (!isRecurring || Boolean(supplyRequestId)) &&
@@ -274,14 +285,16 @@ export default function InformacoesDocumentoForm({
                 )}
             </>
           ) : (
-            <select
-              id="document-subject"
-              className="select-base"
-              disabled
-              style={{ width: "100%" }}
-            >
-              <option>Tipo não identificado</option>
-            </select>
+            <LoadingField loading={isLoading} label="Carregando dados do destinatário">
+              <select
+                id="document-subject"
+                className="select-base"
+                disabled
+                style={{ width: "100%" }}
+              >
+                <option>Tipo não identificado</option>
+              </select>
+            </LoadingField>
           )}
         </div>
 
@@ -302,17 +315,19 @@ export default function InformacoesDocumentoForm({
               : ""}
           </label>
 
-          <input
-            id="document-expiration"
-            className="input-base"
-            type="date"
-            value={expirationDate}
-            disabled={isLoading || !selectedType}
-            onChange={(event) =>
-              onExpirationDateChange(event.target.value)
-            }
-            style={{ width: "100%" }}
-          />
+          <LoadingField loading={isLoading} label="Carregando validade do documento">
+            <input
+              id="document-expiration"
+              className="input-base"
+              type="date"
+              value={expirationDate}
+              disabled={isLoading || !selectedType}
+              onChange={(event) =>
+                onExpirationDateChange(event.target.value)
+              }
+              style={{ width: "100%" }}
+            />
+          </LoadingField>
 
           {selectedType?.requiresExpirationDate && (
             <div

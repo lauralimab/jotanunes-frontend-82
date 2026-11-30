@@ -55,7 +55,7 @@ export default function WorkerDetailModal({ workerId, companyId, onClose }: Prop
   return <dialog ref={ref} className={`modal-box ${styles.dialog}`} aria-labelledby={`${id}-title`} onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className={styles.modalHeader}>
       <h3 id={`${id}-title`}>Detalhes do funcionário</h3>
-      <button type="button" className="btn btn-ghost btn-icon" aria-label="Fechar detalhes do funcionário" onClick={onClose}><Icon name="x" size={18} /></button>
+      <button type="button" className="btn btn-ghost btn-icon btn-return" aria-label="Fechar detalhes do funcionário" onClick={onClose}><Icon name="x" size={18} /></button>
     </header>
     <div className={styles.modalBody} aria-busy={loading}>
       {result && !worker ? <ErrorState error={result.error} compact /> : <>
@@ -81,6 +81,6 @@ export default function WorkerDetailModal({ workerId, companyId, onClose }: Prop
         </section>)}</div>
       </>}
     </div>
-    <footer className={styles.footer}><button type="button" className="btn btn-secondary" onClick={onClose}>Fechar</button></footer>
+    <footer className={styles.footer}><button type="button" className="btn btn-secondary btn-return" onClick={onClose}>Fechar</button></footer>
   </dialog>;
 }

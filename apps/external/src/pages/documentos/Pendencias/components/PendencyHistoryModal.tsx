@@ -1,3 +1,4 @@
+import PendencyHistorySkeleton from "./PendencyHistorySkeleton";
 import {
   useEffect,
   useState,
@@ -423,17 +424,7 @@ export default function PendencyHistoryModal({
         )}
 
         {loading ? (
-          <div
-            style={{
-              padding: 40,
-              textAlign:
-                "center",
-              color:
-                "#64748b",
-            }}
-          >
-            Carregando histórico...
-          </div>
+          <PendencyHistorySkeleton />
         ) : documents.length ===
           0 ? (
           <div

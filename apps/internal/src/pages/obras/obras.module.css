@@ -38,6 +38,7 @@
 @media (max-width: 480px) { .catalogPanel { padding: .875rem .75rem 1rem; } .cardContent { padding: .875rem 1rem 1rem; } }
 .form { display: flex; flex-direction: column; min-height: 0; }
 .body { padding: 1.5rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.workSiteFormBody { display: grid; gap: 1rem; padding: 1.25rem; }
 .fields { display: grid; gap: 1rem; }
 .field { display: grid; gap: 0.375rem; font-size: 0.8125rem; font-weight: 600; }
 .fieldError { font-size: 0.75rem; color: #b91c1c; font-weight: 400; }
@@ -59,7 +60,15 @@
 .detailFields { display: grid; gap: 1rem; }
 .detailLabel { margin-bottom: 0.375rem; color: #9ca3af; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .detailValue { color: #374151; font-size: 0.84375rem; font-weight: 600; overflow-wrap: anywhere; }
-.workSiteIdentity:global(.card) { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.25rem; min-width: 0; }
+:global(.portal-background):has(.workSitePage) { height: 100dvh; min-height: 0 !important; }
+:global(.app-content):has(> .workSitePage) { min-height: 0 !important; }
+.workSitePage:global(.page-wrapper) { flex: 1 1 0; min-height: 0; }
+.workSitePage > :global(.page-wrapper-inner) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.workSiteScroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: .25rem .5rem 1.25rem; margin: -.25rem -.5rem 0; }
+.workSiteScroll:focus-visible { outline: 2px solid var(--red-primary); outline-offset: -2px; }
+.workSiteIdentity:global(.card) { display: flex; align-items: center; flex-wrap: wrap; gap: 1.25rem; margin-bottom: 1.25rem; min-width: 0; }
+.workSiteIdentityInfo { display: flex; align-items: center; gap: 1.25rem; flex: 1 1 18rem; min-width: 0; }
+.workSiteActions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-left: auto; }
 .workSiteIdentity .detailName h2 { margin: 0; color: #0f172a; font-size: 1.25rem; line-height: 1.4; overflow-wrap: anywhere; }
 .workSiteInfoGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .workSiteInfoCard:global(.card) { min-width: 0; }
@@ -68,5 +77,5 @@
 .workSiteInfoCard .detailFields > div { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: left; }
 .workSiteInfoCard .detailLabel { display: block; width: 100%; margin: 0 0 .375rem; padding: 0; text-align: left; }
 .workSiteInfoCard .detailValue { display: block; width: 100%; margin: 0; padding: 0; text-align: left; }
-@media (max-width: 700px) { .workSiteIdentity:global(.card) { align-items: flex-start; gap: .875rem; padding: 1rem; } .workSiteIdentity .detailIcon { width: 2.75rem; height: 2.75rem; } .workSiteInfoGrid { grid-template-columns: minmax(0, 1fr); gap: .875rem; } }
+@media (max-width: 700px) { .workSiteIdentity:global(.card) { align-items: flex-start; gap: .875rem; padding: 1rem; } .workSiteIdentityInfo { flex-basis: 100%; gap: .875rem; } .workSiteActions { width: 100%; margin-left: 0; } .workSiteActions :global(.btn) { flex: 1 1 8rem; } .workSiteIdentity .detailIcon { width: 2.75rem; height: 2.75rem; } .workSiteInfoGrid { grid-template-columns: minmax(0, 1fr); gap: .875rem; } }
 @media (max-width: 480px) { .details { grid-template-columns: minmax(0, 1fr); } }

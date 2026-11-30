@@ -4,7 +4,7 @@ import {
 } from "react";
 
 import {
-  getSupplyRequests,
+  getAllWorkSiteSupplyRequests,
 } from "../../../../shared/api/supplyRequest";
 
 import type {
@@ -21,11 +21,12 @@ import CreateSupplyRequestModal
 
 type Props = {
   companyId: number;
-  supplierType: 1 | 2;
+  workSiteId: number;
+  supplierType: 1 | 2 | 3;
 };
 
 const PAGE_SIZE = 4;
-const API_PAGE_SIZE = 100;
+
 
 const statusStyles = {
   1: {
@@ -87,6 +88,7 @@ function getMissingWorkers(
 
 export default function SupplierRequests({
   companyId,
+  workSiteId,
   supplierType,
 }: Props) {
   const [requestResult, setRequestResult] = useState<{ key: string; requests: SupplyRequest[]; error?: string } | null>(null);
@@ -94,25 +96,16 @@ export default function SupplierRequests({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [version, setVersion] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const requestKey = `${companyId}:${version}`;
+  const requestKey = `${workSiteId}:${companyId}:${version}`;
 
   useEffect(() => {
     let active = true;
-    async function loadRequests() {
-      const firstPage = await getSupplyRequests({ companyId, pageNumber: 1, pageSize: API_PAGE_SIZE });
-      const requests = [...firstPage.items];
-      for (let pageNumber = 2; pageNumber <= firstPage.totalPages; pageNumber += 1) {
-        const page = await getSupplyRequests({ companyId, pageNumber, pageSize: API_PAGE_SIZE });
-        requests.push(...page.items);
-      }
-      return requests;
-    }
-
-    loadRequests()
+    const controller = new AbortController();
+    getAllWorkSiteSupplyRequests(workSiteId, { companyId }, controller.signal)
       .then(requests => { if (active) setRequestResult({ key: requestKey, requests }); })
-      .catch(cause => { if (active) setRequestResult({ key: requestKey, requests: [], error: cause instanceof Error ? cause.message : "N?o foi poss?vel carregar as solicita??es." }); });
-    return () => { active = false; };
-  }, [companyId, requestKey]);
+      .catch(cause => { if (active) setRequestResult({ key: requestKey, requests: [], error: cause instanceof Error ? cause.message : "Não foi possível carregar as solicitações." }); });
+    return () => { active = false; controller.abort(); };
+  }, [companyId, workSiteId, requestKey]);
 
   const currentRequestResult = requestResult?.key === requestKey ? requestResult : null;
   const requests = currentRequestResult?.requests ?? [];
@@ -189,7 +182,7 @@ export default function SupplierRequests({
 
           <button
             type="button"
-            className="btn btn-primary btn-sm"
+            className="btn btn-secondary btn-sm btn-md"
             onClick={() =>
               setShowCreateModal(
                 true,
@@ -496,7 +489,7 @@ export default function SupplierRequests({
                     >
                       <button
                         type="button"
-                        className="btn btn-secondary btn-sm"
+                        className="btn btn-secondary btn-sm btn-md"
                         onClick={() =>
                           setSelectedRequest(
                             request,
@@ -544,6 +537,7 @@ export default function SupplierRequests({
 
       {selectedRequest && (
         <SupplyRequestDocumentsModal
+          key={selectedRequest.id}
           request={
             selectedRequest
           }
@@ -563,6 +557,7 @@ export default function SupplierRequests({
 
       {showCreateModal && (
         <CreateSupplyRequestModal
+          initialWorkSiteId={workSiteId}
           mode="supplier"
           companyId={
             companyId

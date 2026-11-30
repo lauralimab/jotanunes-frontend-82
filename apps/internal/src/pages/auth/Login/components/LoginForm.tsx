@@ -22,7 +22,7 @@ export default function LoginForm({ onLogin }: { onLogin: () => void }) {
 
         <button
           type="button"
-          className={`btn btn-primary ${styles.accessButton}`}
+          className={`btn ${styles.accessButton}`}
           onClick={onLogin}
         >
           Acessar painel <span aria-hidden="true">→</span>

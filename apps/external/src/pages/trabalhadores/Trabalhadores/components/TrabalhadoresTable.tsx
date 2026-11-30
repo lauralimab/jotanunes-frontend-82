@@ -102,7 +102,7 @@ export default function TrabalhadoresTable({
 
   return (
     <div
-      className="card"
+      className="card table-card"
       style={{
         padding: 0,
         overflow: "hidden",

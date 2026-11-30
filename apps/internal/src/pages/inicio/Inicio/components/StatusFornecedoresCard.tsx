@@ -1,48 +1,34 @@
-﻿import { useEffect, useState } from "react";
-import { getCompanies } from "../../../../shared/api/company";
-import { CompanyStatus } from "../../../../shared/types/company";
-import Skeleton from "../../../../shared/components/Skeleton";
-import styles from "../dashboard.module.css";
+import { supplierCompliance } from '../../../../shared/domain/workSiteSummary';
+import type { DashboardData } from '../useDashboardData';
+import Skeleton from '../../../../shared/components/Skeleton';
+import styles from '../dashboard.module.css';
 
-const supplierStatuses = [
-  { status: CompanyStatus.PendingDocumentation, label: "Pendentes", color: "#a16207", description: "Aguardando regularização documental." },
-  { status: CompanyStatus.Eligible, label: "Aptos", color: "#15803d", description: "Fornecedores com status apto na plataforma." },
-  { status: CompanyStatus.NotEligible, label: "Não aptos", color: "#c2410c", description: "Fornecedores com status não apto." },
-  { status: CompanyStatus.Blocked, label: "Bloqueados", color: "#c01a2b", description: "Fornecedores com status bloqueado." },
+const statuses = [
+  { status: 1, label: 'Documentação pendente', color: '#a16207' },
+  { status: 2, label: 'Habilitados', color: '#15803d' },
+  { status: 3, label: 'Não habilitados', color: '#c2410c' },
+  { status: 4, label: 'Bloqueados', color: '#c01a2b' },
 ];
-type SupplierStatusCount = (typeof supplierStatuses)[number] & { count: number };
 
-export default function StatusFornecedoresCard() {
-  const [counts, setCounts] = useState<SupplierStatusCount[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const total = counts.reduce((sum, item) => sum + item.count, 0);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all(supplierStatuses.map(({ status }) => getCompanies({ pageNumber: 1, pageSize: 1, status })))
-      .then(pages => {
-        if (active) setCounts(supplierStatuses.map((item, index) => ({ ...item, count: pages[index].totalCount })).sort((a, b) => b.count - a.count));
-      })
-      .catch(() => { if (active) setError(true); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
-
-  return <section className={`card ${styles.statusCard}`} aria-labelledby="supplier-status-title" aria-busy={loading}>
-    <div className={styles.heading}>
-      <div><h3 id="supplier-status-title">Status dos fornecedores</h3><p className={styles.description}>Panorama geral da base de fornecedores cadastrados na plataforma.</p></div>
-      <div className={styles.statusTotal}>Total de fornecedores<strong aria-live="polite"><Skeleton loading={loading} width={60} height={29}>{error ? "—" : total.toLocaleString("pt-BR")}</Skeleton></strong></div>
+export default function StatusFornecedoresCard({ data: dashboard }: { data: DashboardData }) {
+  const data = dashboard.suppliers;
+  const loading = dashboard.loading;
+  const error = !loading && dashboard.suppliersError;
+  const total = data?.length ?? 0;
+  const pending = data?.filter(item => supplierCompliance(item.requests) === 'pending').length ?? 0;
+  return <section className={'card ' + styles.statusCard} aria-labelledby="supplier-status-title" aria-busy={loading}>
+    <div className={styles.heading}><div><h3 id="supplier-status-title">Status dos fornecedores</h3><p className={styles.description}>Situação cadastral global dos fornecedores vinculados à obra.</p></div>
+      <div className={styles.statusTotal}>Fornecedores da obra<strong><Skeleton loading={loading} width={60} height={29}>{error ? '—' : total}</Skeleton></strong></div>
     </div>
-    {error ? <p className={styles.statusError} role="status">Não foi possível carregar o panorama de fornecedores no momento.</p> : <div className={styles.statusGrid}>
-      {(loading ? supplierStatuses.map(item => ({ ...item, count: 0 })) : counts).map(item => {
-        const percentage = total > 0 ? item.count / total * 100 : 0;
-        return <div key={item.status}>
-          <div className={styles.statusLabel}><span><Skeleton loading={loading}>{item.label}</Skeleton></span><span style={{ color: item.color }}><Skeleton loading={loading} width={75} height={17}>{item.count.toLocaleString("pt-BR")} <small>({Math.round(percentage)}%)</small></Skeleton></span></div>
-          <div className="progress-bar-track">{loading ? <Skeleton width="100%" height={6} borderRadius={999} /> : <div className="progress-bar-fill" style={{ width: `${Math.min(percentage, 100)}%`, background: item.color }} />}</div>
-          <p className={styles.description}><Skeleton loading={loading}>{item.description}</Skeleton></p>
-        </div>;
-      })}
-    </div>}
+    {error ? <p role="alert" className={styles.statusError}>Não foi possível comprovar o conjunto de fornecedores desta obra.</p> : <>
+      <div className={styles.statusGrid}>{statuses.map(item => {
+        const count = data?.filter(link => link.company.status === item.status).length ?? 0;
+        return <div key={item.status}><div className={styles.statusLabel}><span>{item.label}</span><span style={{ color: item.color }}><Skeleton loading={loading} width={60} height={17}>{count}</Skeleton></span></div>
+          <div className="progress-bar-track">{loading ? <Skeleton width="100%" height={6} /> : <div className="progress-bar-fill" style={{ width: (total ? count / total * 100 : 0) + '%', background: item.color }} />}</div></div>;
+      })}</div>
+      <h4>Conformidade documental na obra</h4>
+      <div className={styles.statusGrid}>{[{ label: 'Regulares', value: 0 }, { label: 'Com pendências', value: pending }, { label: 'Indeterminados', value: total - pending }].map(item => <div key={item.label} className={styles.statusLabel}><span>{item.label}</span><strong><Skeleton loading={loading} width={40} height={17}>{item.value}</Skeleton></strong></div>)}</div>
+      <p className={styles.description}>Pendências comprovadas são destacadas. Sem comprovação de todos os períodos exigidos, a regularidade permanece indeterminada; situação cadastral e parecer automático não comprovam regularidade documental.</p>
+    </>}
   </section>;
 }

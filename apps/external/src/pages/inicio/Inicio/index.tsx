@@ -1,3 +1,4 @@
+import DashboardSkeleton from "./components/DashboardSkeleton";
 import {
   useEffect,
   useMemo,
@@ -6,7 +7,7 @@ import {
 
 import {
   useAuth,
-} from "../../../app/providers";
+} from "../../../app/auth";
 
 import Header from "../../../shared/components/Header";
 import PageWrapper from "../../../shared/components/PageWrapper";
@@ -177,7 +178,7 @@ export default function InicioPage({
     >([]);
 
   const [
-    loading,
+    loadingState,
     setLoading,
   ] =
     useState(true);
@@ -192,12 +193,13 @@ export default function InicioPage({
     auth?.user
       .companyCorporateName;
 
+  const loading = Boolean(auth?.accessToken) && loadingState;
+
   useEffect(() => {
     const accessToken =
       auth?.accessToken;
 
     if (!accessToken) {
-      setLoading(false);
       return;
     }
 
@@ -461,18 +463,7 @@ export default function InicioPage({
         )}
 
         {loading ? (
-          <div
-            className="card"
-            style={{
-              padding: 40,
-              textAlign:
-                "center",
-              color:
-                "#475569",
-            }}
-          >
-            Carregando dashboard...
-          </div>
+          <DashboardSkeleton />
         ) : (
           <>
             <StatusGeralCard

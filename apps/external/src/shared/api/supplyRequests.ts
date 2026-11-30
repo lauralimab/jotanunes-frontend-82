@@ -47,7 +47,7 @@ export async function getActiveSupplyRequests(
     statuses.map(async (status) => {
       const requests: SupplyRequest[] = [];
       let pageNumber = 1;
-      let totalPages = 1;
+      let totalPages: number;
 
       do {
         const params = new URLSearchParams({

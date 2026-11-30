@@ -1,4 +1,4 @@
-export type SupplierType = 1 | 2
+export type SupplierType = 1 | 2 | 3
 
 export const CompanyStatus = {
   PendingDocumentation: 1,
@@ -59,10 +59,6 @@ export type CompanyPage = {
   totalPages: number
   pageSize: number
   totalCount: number
-}
-
-export type CompanyChangeSupplierTypeRequest = {
-  supplierType: SupplierType
 }
 
 export type SupplierUser = {

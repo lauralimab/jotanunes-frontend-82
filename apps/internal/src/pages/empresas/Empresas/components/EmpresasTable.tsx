@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
-import { getCompanies } from "../../../../shared/api/company";
-import { CompanyStatus, type Company, type CompanyPage, type SupplierType } from "../../../../shared/types/company";
+import { useCallback, useState } from "react";
+import type { WorkSiteSupplierAdapter, WorkSiteSupplierQuery } from "../../../../shared/api/workSiteSuppliers";
+import useScopedQuery from "../../../../shared/hooks/useScopedQuery";
+import { CompanyStatus, type Company, type SupplierType } from "../../../../shared/types/company";
 import Icon from "../../../../shared/components/Icon";
 import ClearSearchButton from "../../../../shared/components/ClearSearchButton";
 import Skeleton from "../../../../shared/components/Skeleton";
@@ -24,9 +25,10 @@ type Filters = {
   status: "all" | CompanyStatus;
   supplierType: "all" | SupplierType;
   pageNumber: number;
+  orderBy: WorkSiteSupplierQuery["orderBy"];
+  orderDirection: WorkSiteSupplierQuery["orderDirection"];
 };
 
-type TableState = { page: CompanyPage | null; loading: boolean; error: boolean };
 
 function formatCnpj(value: string) {
   const digits = value.replace(/\D/g, "");
@@ -39,39 +41,33 @@ function formatDate(value?: string | null) {
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("pt-BR");
 }
 
-export default function EmpresasTable({ onSelectCompany, onEditCompany }: { onSelectCompany: (id: number) => void; onEditCompany: (id: number) => void }) {
-  const [filters, setFilters] = useState<Filters>({ search: "", status: "all", supplierType: "all", pageNumber: 1 });
+export default function EmpresasTable({ workSiteId, adapter, refreshKey = 0, onSelectCompany, onEditCompany }: { workSiteId: number; adapter: WorkSiteSupplierAdapter; refreshKey?: number; onSelectCompany: (id: number) => void; onEditCompany: (id: number) => void }) {
+  const [filters, setFilters] = useState<Filters>({ search: "", status: "all", supplierType: "all", pageNumber: 1, orderBy: 1, orderDirection: 1 });
   const [draftFilters, setDraftFilters] = useState(filters);
-  const [state, setState] = useState<TableState>({ page: null, loading: true, error: false });
   const [retryCount, setRetryCount] = useState(0);
   const [companyToDelete, setCompanyToDelete] = useState<Company | null>(null);
   const [showDeleteSuccess, setShowDeleteSuccess] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-      const search = filters.search.trim();
-      const isCnpj = /^[\d./\s-]+$/.test(search);
-      getCompanies({
-        pageNumber: filters.pageNumber,
-        pageSize: PAGE_SIZE,
-        corporateName: search && !isCnpj ? search : undefined,
-        cnpj: search && isCnpj ? search.replace(/\D/g, "") : undefined,
-        status: filters.status === "all" ? undefined : filters.status,
-        supplierType: filters.supplierType === "all" ? undefined : filters.supplierType,
-      }).then((page) => {
-        if (active) setState({ page, loading: false, error: false });
-      }).catch(() => {
-        if (active) setState({ page: null, loading: false, error: true });
-      });
-    return () => { active = false; };
-  }, [filters, retryCount]);
+  const query = useCallback((signal: AbortSignal) => {
+    const search = filters.search.trim();
+    const isCnpj = /^[\d./\s-]+$/.test(search);
+    return adapter.list({
+      workSiteId, pageNumber: filters.pageNumber, pageSize: PAGE_SIZE,
+      corporateName: search && !isCnpj ? search : undefined,
+      cnpj: search && isCnpj ? search.replace(/\D/g, "") : undefined,
+      status: filters.status === "all" ? undefined : filters.status,
+      supplierType: filters.supplierType === "all" ? undefined : filters.supplierType,
+      orderBy: filters.orderBy, orderDirection: filters.orderDirection,
+    }, signal);
+  }, [workSiteId, adapter, filters]);
+  const { data: page, loading, error } = useScopedQuery(
+    JSON.stringify([workSiteId, filters, retryCount, refreshKey]), query,
+  );
 
   function changeFilters(next: Partial<Filters>) {
-    setState({ page: null, loading: true, error: false });
     setFilters(current => ({ ...current, pageNumber: 1, ...next }));
   }
 
-  const { page, loading, error } = state;
   const currentPage = page?.currentPage ?? filters.pageNumber;
   const totalPages = page?.totalPages ?? 0;
 
@@ -81,7 +77,6 @@ export default function EmpresasTable({ onSelectCompany, onEditCompany }: { onSe
     if (page?.items.length === 1 && currentPage > 1) {
       changeFilters({ pageNumber: currentPage - 1 });
     } else {
-      setState({ page: null, loading: true, error: false });
       setRetryCount(value => value + 1);
     }
   }
@@ -106,9 +101,15 @@ export default function EmpresasTable({ onSelectCompany, onEditCompany }: { onSe
         <div style={{ flex: "1 1 14rem", maxWidth: "18rem" }}>
           <span style={{ display: "block", marginBottom: 5, marginLeft: 5, fontSize: 11.5, fontWeight: 600, color: "#6b7280" }}>Tipo de fornecedor</span>
           <Select label="Filtrar por tipo de fornecedor" value={String(draftFilters.supplierType)} style={{ width: "100%" }}
-            options={[{ value: "all", label: "Todos" }, { value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }]}
+            options={[{ value: "all", label: "Todos" }, { value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }, { value: "3", label: "Material e mão de obra" }]}
             onChange={value => setDraftFilters(current => ({ ...current, supplierType: value === "all" ? "all" : Number(value) as SupplierType }))} />
         </div>
+        <Select label="Ordenar fornecedores por" value={String(draftFilters.orderBy)}
+          options={[{value:"1",label:"Razão social"},{value:"2",label:"Nome fantasia"},{value:"3",label:"CNPJ"},{value:"4",label:"Situação cadastral"}]}
+          onChange={value => setDraftFilters(current => ({...current, orderBy: Number(value) as Filters["orderBy"]}))} />
+        <Select label="Sentido da ordenação" value={String(draftFilters.orderDirection)}
+          options={[{value:"1",label:"Crescente"},{value:"2",label:"Decrescente"}]}
+          onChange={value => setDraftFilters(current => ({...current, orderDirection: Number(value) as Filters["orderDirection"]}))} />
         <button type="submit" className={`btn btn-primary ${styles.searchButton}`} disabled={loading}><Icon name="search" size={15} />Buscar</button>
       </form>
       <div style={{ overflowX: "auto" }} aria-busy={loading}>
@@ -142,7 +143,7 @@ export default function EmpresasTable({ onSelectCompany, onEditCompany }: { onSe
                     <div className={styles.supplierText}><div className={`${styles.nameLine} table-primary`} title={name}>{name}</div><div className={`${styles.emailLine} table-secondary`} title={company.email || undefined}>{company.email || "—"}</div></div>
                   </div></td>
                   <td style={{ fontFamily: "monospace", fontSize: 13, color: "#374151" }}>{company.formattedCnpj || formatCnpj(company.cnpj || "") || "—"}</td>
-                  <td>{company.supplierType === 1 ? "Material" : company.supplierType === 2 ? "Mão de obra" : "—"}</td>
+                  <td>{company.supplierType === 1 ? "Material" : company.supplierType === 2 ? "Mão de obra" : company.supplierType === 3 ? "Material e mão de obra" : "—"}</td>
                   <td><span className={`badge ${status?.className ?? "badge-gray"}`}>{status?.label ?? "Status indisponível"}</span></td>
                   <td style={{ color: "#6b7280", fontSize: 13 }}>{formatDate(company.updatedAt)}</td>
                   <td><TableActions label={`Ações de ${name}`} actions={[
@@ -153,11 +154,12 @@ export default function EmpresasTable({ onSelectCompany, onEditCompany }: { onSe
                 </tr>
               );
             })}
-            {!loading && !page?.items.length && <tr><td colSpan={6} style={{ textAlign: "center", padding: 24 }}>Nenhum fornecedor encontrado.</td></tr>}
+            {!loading && !error && !page?.items.length && <tr><td colSpan={6} style={{ textAlign: "center", padding: 24 }}>Nenhum fornecedor encontrado.</td></tr>}
           </tbody>
         </table>
       </div>
-      <TablePagination totalCount={page?.totalCount ?? 0} currentPage={currentPage} totalPages={totalPages} itemLabel="fornecedor(es)" ariaLabel="Páginas de fornecedores" loading={loading} disabled={error} loadingText="Carregando fornecedores..." onPageChange={pageNumber => changeFilters({ pageNumber })} />
+      <TablePagination totalCount={page?.totalCount ?? 0} currentPage={currentPage} totalPages={totalPages} itemLabel="fornecedor(es)" ariaLabel="Páginas de fornecedores" loading={loading} disabled={Boolean(error)} summary={error ? 'Total indisponível' : undefined} loadingText="Carregando fornecedores..." onPageChange={pageNumber => changeFilters({ pageNumber })} />
+      {Boolean(error) && <div role="alert" style={{padding: 24}}><p>{error instanceof Error ? error.message : "Não foi possível listar os fornecedores da obra."}</p><button type="button" className="btn btn-secondary" onClick={() => setRetryCount(value => value + 1)}>Tentar novamente</button></div>}
       {companyToDelete && <ExcluirFornecedorModal company={companyToDelete} onClose={() => setCompanyToDelete(null)} onDeleted={handleDeleted} />}
       {showDeleteSuccess && <Toast message="Fornecedor excluído com sucesso!" onClose={() => setShowDeleteSuccess(false)} />}
     </div>

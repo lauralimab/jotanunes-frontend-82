@@ -14,14 +14,14 @@ export default function InicioPage({ onNav, onSelectCompany, onAnalyzeDocument }
   const data = useDashboardData();
   return <>
     <Header title="Dashboard Administrativo" subtitle="Pendências e prioridades da operação" />
-    <PageWrapper className={styles.page}>
+    <PageWrapper>
       <div className={styles.dashboard}>
         <EstatisticasCards data={data} />
         <div className={styles.operationalGrid}>
-          <DocumentosRecentesCard onNav={onNav} onAnalyzeDocument={onAnalyzeDocument} documents={data.documents} loading={data.loadingDocuments} error={data.documentsError} />
-          <SolicitacoesPendentesCard requests={data.pendingRequests} loading={data.loadingRequests} error={data.requestsError} onSelectSupplier={onSelectCompany} />
+          <DocumentosRecentesCard onNav={onNav} onAnalyzeDocument={onAnalyzeDocument} documents={data.documents} loading={data.loading} error={data.documentsError} />
+          <SolicitacoesPendentesCard requests={data.pendingRequests} loading={data.loading} error={data.requestsError} onSelectSupplier={onSelectCompany} />
         </div>
-        <StatusFornecedoresCard />
+        <StatusFornecedoresCard data={data} />
       </div>
     </PageWrapper>
   </>;

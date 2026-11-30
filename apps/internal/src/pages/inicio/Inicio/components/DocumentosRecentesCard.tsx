@@ -1,6 +1,7 @@
 import type { Screen } from "../../../../shared/types/portal";
 import type { Document } from "../../../../shared/types/document";
-import TableActions from "../../../../shared/components/TableActions";
+import TableActions, { TableActionsSkeleton } from "../../../../shared/components/TableActions";
+import Skeleton from "../../../../shared/components/Skeleton";
 import StatusBadge from "../../../../shared/components/StatusBadge";
 import styles from "../dashboard.module.css";
 
@@ -26,7 +27,7 @@ export default function DocumentosRecentesCard({ onNav, onAnalyzeDocument, docum
   error: boolean;
 }) {
   const queue = documents
-    .filter(document => getStatus(document.statusDescription) === "pending")
+    .filter(document => document.status === 1)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 8);
 
@@ -39,8 +40,14 @@ export default function DocumentosRecentesCard({ onNav, onAnalyzeDocument, docum
       <table className={`table-base ${styles.queue}`} aria-label="Documentos aguardando análise">
         <thead><tr><th scope="col">Documento</th><th scope="col">Fornecedor / funcionário</th><th scope="col">Data de envio</th><th scope="col">Status</th><th scope="col">Ação</th></tr></thead>
         <tbody tabIndex={0} aria-label="Registros da fila de análise">
-          {loading && <tr><td colSpan={5}>Carregando documentos…</td></tr>}
-          {error && <tr><td colSpan={5}>Não foi possível carregar os documentos.</td></tr>}
+          {loading && Array.from({ length: 8 }, (_, index) => <tr key={index} aria-hidden="true">
+            <td><Skeleton width="85%" height={14} /></td>
+            <td><Skeleton width="90%" height={14} /></td>
+            <td><Skeleton width={72} height={14} /></td>
+            <td><Skeleton width={82} height={22} borderRadius={999} /></td>
+            <td><TableActionsSkeleton count={1} /></td>
+          </tr>)}
+          {!loading && error && <tr><td colSpan={5}><span role="alert">Não foi possível carregar os documentos.</span></td></tr>}
           {!loading && !error && queue.map(document => {
             const name = document.documentTypeName || document.originalFileName || "Documento";
             const supplier = document.companyCorporateName || document.workerName || "—";

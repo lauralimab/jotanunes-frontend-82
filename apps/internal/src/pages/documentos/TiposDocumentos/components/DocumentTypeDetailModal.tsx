@@ -49,7 +49,7 @@ export default function DocumentTypeDetailModal({ documentTypeId, onClose, onEdi
     </div>
     {item && <footer className={styles.footer}>
         <button type="button" className="btn btn-secondary" onClick={() => onEdit(item)}><Icon name="edit" size={15} />Editar</button>
-        <button type="button" className="btn btn-primary" disabled={!item.active} onClick={() => onDelete(item)}><Icon name="trash" size={15} />Excluir</button>
+        <button type="button" className="btn btn-primary btn-danger" disabled={!item.active} onClick={() => onDelete(item)}><Icon name="trash" size={15} />Excluir</button>
     </footer>}
   </Modal>;
 }

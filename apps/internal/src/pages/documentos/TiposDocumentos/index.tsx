@@ -66,7 +66,7 @@ export default function TiposDocumentosPage() {
     setAction(null); setNotification({ id: Date.now(), message });
   }
   return <>
-    <Header title="Tipos de documentos" subtitle="Gerencie os documentos e suas regras de exigência" actions={<button type="button" className="btn btn-primary" disabled={unavailable} onClick={() => setAction({ type: "create" })}><Icon name="plus" size={15} />Novo tipo</button>} />
+    <Header title="Tipos de documentos" subtitle="Gerencie os documentos e suas regras de exigência" />
     <PageWrapper>
       <div className={styles.catalog}>
         <form className={`card ${styles.filters}`} onSubmit={search}>
@@ -74,6 +74,7 @@ export default function TiposDocumentosPage() {
           <div className={styles.filter}><span>Tipo de fornecedor</span><Select label="Filtrar por tipo de fornecedor" value={draft.appliesTo} options={[{ value: "all", label: "Todos" }, ...documentApplicabilities]} onChange={appliesTo => setDraft(current => ({ ...current, appliesTo }))} /></div>
           <div className={styles.filter}><span>Documento de</span><Select label="Filtrar por documento de" value={draft.subject} options={[{ value: "all", label: "Todos" }, ...documentSubjects]} onChange={subject => setDraft(current => ({ ...current, subject }))} /></div>
           <button type="submit" className={`btn btn-primary ${styles.searchButton}`} disabled={unavailable}><Icon name="search" size={15} />Buscar</button>
+          <button type="button" className="btn btn-primary btn-page-action" style={{ marginLeft: 'auto' }} disabled={unavailable} onClick={() => setAction({ type: "create" })}><Icon name="plus" size={15} />Novo tipo</button>
         </form>
         <div className={styles.tabList} role="tablist" aria-label="Categorias de documentos">
           {documentCategories.map((tab, index) => {

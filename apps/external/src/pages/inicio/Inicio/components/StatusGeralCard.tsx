@@ -44,13 +44,12 @@ export default function StatusGeralCard({
 
   return (
     <div
+      className="card"
       style={{
-        background: "#fff",
 
         border:
           `2px solid ${borderColor}`,
 
-        borderRadius: 12,
 
         padding:
           "18px 24px",

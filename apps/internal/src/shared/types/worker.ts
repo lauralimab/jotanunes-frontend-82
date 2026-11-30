@@ -10,14 +10,17 @@ export type Worker = {
   updatedAt: string
 }
 
-export type WorkerListFilters = {
-  companyId?: number
-  name?: string
-  cpf?: string
-  active?: boolean
-  supplyRequestId?: number
-  pageNumber?: number
-  pageSize?: number
+/** WorkerAllocationDto from GET /api/SupplyRequest/{id}/workers. */
+export type WorkerAllocation = {
+  id: number
+  supplyRequestId: number
+  workerId: number
+  workerName: string | null
+  workerCpf: string | null
+  workerFormattedCpf: string | null
+  workerActive: boolean
+  allocatedAt: string
+  releasedAt: string | null
 }
 
 export type WorkerPage = {

@@ -1,8 +1,10 @@
 
+import ModalSurface from "../../../../shared/components/ModalSurface";
 import Icon from "../../../../shared/components/Icon";
 
 type Props = {
   documentName: string;
+  reason: string;
   loading: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -10,23 +12,15 @@ type Props = {
 
 export default function ConfirmarCorrecaoModal({
   documentName,
+  reason,
   loading,
   onCancel,
   onConfirm,
 }: Props) {
   return (
-    <div
-      className="modal-overlay"
-      onClick={() => {
-        if (!loading) onCancel();
-      }}
-    >
+    <ModalSurface labelledBy="confirm-correction-title" busy={loading} onClose={onCancel}>
       <div
         className="modal-box"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-correction-title"
-        aria-describedby="confirm-correction-description"
         onClick={(event) => event.stopPropagation()}
         style={{
           width: "calc(100% - 32px)",
@@ -34,6 +28,8 @@ export default function ConfirmarCorrecaoModal({
           borderRadius: 16,
           padding: 28,
           textAlign: "left",
+          maxHeight: "calc(100dvh - 2rem)",
+          overflowY: "auto",
         }}
       >
         <div
@@ -47,15 +43,9 @@ export default function ConfirmarCorrecaoModal({
             onClick={onCancel}
             disabled={loading}
             aria-label="Fechar"
-            style={{
-              border: 0,
-              background: "transparent",
-              color: "#94a3b8",
-              fontSize: 24,
-              cursor: "pointer",
-            }}
+            className="btn btn-ghost btn-icon btn-return"
           >
-            ×
+            <Icon name="x" size={18} />
           </button>
         </div>
 
@@ -96,6 +86,7 @@ export default function ConfirmarCorrecaoModal({
           }}
         >
           {documentName}
+          <p style={{ margin: "8px 0 0", fontWeight: 400, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reason}</p>
         </div>
 
         <div
@@ -134,7 +125,7 @@ export default function ConfirmarCorrecaoModal({
         >
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary btn-return"
             onClick={onCancel}
             disabled={loading}
           >
@@ -152,6 +143,6 @@ export default function ConfirmarCorrecaoModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalSurface>
   );
 }

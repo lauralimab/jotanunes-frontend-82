@@ -3,7 +3,7 @@ import Skeleton from "../../../../shared/components/Skeleton";
 export default function TrabalhadoresTableSkeleton() {
   return (
     <div
-      className="card"
+      className="card table-card"
       role="status"
       aria-label="Carregando funcionários"
       aria-busy="true"

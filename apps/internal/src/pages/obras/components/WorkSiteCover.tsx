@@ -1,7 +1,7 @@
 import styles from "../obras.module.css";
+import type { WorkSiteImage } from '../../../shared/api/workSiteImages';
+import WorkSiteImageView from './WorkSiteImageView';
 
-export default function WorkSiteCover() {
-  return <div className={styles.workSiteCover} aria-hidden="true">
-    <img src="/images/worksite-cover.jpeg" alt="" loading="lazy" decoding="async" />
-  </div>;
+export default function WorkSiteCover({ image = null, name = '' }: { image?: WorkSiteImage | null; name?: string }) {
+  return <WorkSiteImageView image={image} name={name} variant="cover" className={styles.workSiteCover} />;
 }

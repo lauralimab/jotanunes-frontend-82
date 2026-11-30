@@ -9,7 +9,7 @@ import {
 
 import {
   useAuth,
-} from "../../../../app/providers";
+} from "../../../../app/auth";
 
 import Icon from "../../../../shared/components/Icon";
 import StatusBadge from "../../../../shared/components/StatusBadge";
@@ -514,16 +514,10 @@ function DocumentCard({
 
   return (
     <article
+      className="card"
       style={{
-        border:
-          "1px solid rgba(15,23,42,0.09)",
-
-        borderRadius: 14,
 
         padding: 18,
-
-        background:
-          "rgba(255,255,255,0.78)",
 
         display: "flex",
 
@@ -532,8 +526,6 @@ function DocumentCard({
 
         minHeight: 245,
 
-        boxShadow:
-          "0 4px 14px rgba(15,23,42,0.035)",
       }}
     >
       <div

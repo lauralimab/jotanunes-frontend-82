@@ -1,5 +1,6 @@
 ﻿import type { ReactNode } from "react";
 import styles from "./Header.module.css";
+import WorkSiteSelector from "./WorkSiteSelector";
 
 type HeaderProps = {
   title: string;
@@ -8,11 +9,13 @@ type HeaderProps = {
 };
 
 export default function Header({ title, subtitle, actions }: HeaderProps) {
-  return <header className={styles.header}>
+  return <><header className={styles.header}>
     <div className={styles.heading}>
       <h1>{title}</h1>
       {subtitle && <p>{subtitle}</p>}
     </div>
-    {actions && <div className={styles.actions}>{actions}</div>}
-  </header>;
+    <div className={styles.workSiteSelector}><WorkSiteSelector /></div>
+  </header>
+    {actions && <div className={styles.pageActions}><div className={styles.actions}>{actions}</div></div>}
+  </>;
 }
