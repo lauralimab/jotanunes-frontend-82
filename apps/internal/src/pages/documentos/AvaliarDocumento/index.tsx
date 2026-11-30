@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useConfirmation } from '../../../shared/components/confirmationContext';
+import Breadcrumb, { type BreadcrumbItem } from "../../../shared/components/Breadcrumb";
+import { DocumentPreviewSkeleton } from './AnalysisSkeletons';
+import DocumentTable from './DocumentTable';
+import AutomaticAnalysisCard from './AutomaticAnalysisCard';
+import styles from './analysis.module.css';
+import useScopedQuery from "../../../shared/hooks/useScopedQuery";
+import { useFormOperation } from "../../../app/workSite/useOperation";
+import Toast from '../../../shared/components/Toast';
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import ReprovarDocumentoModal from "./components/ReprovarDocumentoModal";
 import SolicitarCorrecaoModal from "./components/SolicitarCorrecaoModal";
@@ -15,17 +24,13 @@ import type { WorkSite } from "../../../shared/types/worksite";
 import type { Company } from "../../../shared/types/company";
 import type {
   Document,
-  DocumentAnalysisResult,
 } from "../../../shared/types/document";
 
 import {
-  getDocuments,
-  getDocumentsForCompany,
-  getDocumentsForWorkSite,
+  getDocumentsForScope,
+  decideDocumentInScope,
   downloadDocument,
   getDocumentAnalysis,
-  approveDocument,
-  rejectDocument,
 } from "../../../shared/api/document";
 import { getWorkSite } from "../../../shared/api/worksite";
 import { getCompany } from "../../../shared/api/company";
@@ -41,27 +46,8 @@ function formatDate(value: string | null | undefined): string {
     : date.toLocaleDateString("pt-BR");
 }
 
-// STATUS DO DOCUMENTO
-function getStatus(status: string): string {
-  const value = status.toLowerCase();
-
-  if (value.includes("approv") || value.includes("aprov")) {
-    return "approved";
-  }
-
-  if (value.includes("reject") || value.includes("reprov")) {
-    return "rejected";
-  }
-
-  if (value.includes("correct") || value.includes("corre")) {
-    return "correction";
-  }
-
-  if (value.includes("expir") || value.includes("venc")) {
-    return "expired";
-  }
-
-  return "pending";
+function getStatus(status: number): string {
+  return status === 1 ? 'pending' : status === 2 ? 'approved' : status === 3 ? 'rejected' : 'Situação desconhecida';
 }
 
 // TRADUÇÃO DO RESULTADO DA ANÁLISE
@@ -89,53 +75,47 @@ type Props = {
   invalidCompanyId?: boolean;
   requestedDocumentId?: number;
   invalidDocumentId?: boolean;
-  onBackToContext?: () => void;
+  breadcrumbParents?: BreadcrumbItem[];
 };
 
 export default function AvaliarDocumentoPage({
-  onNav,
   workSiteId,
   invalidWorkSiteId = false,
   companyId,
   invalidCompanyId = false,
   requestedDocumentId,
   invalidDocumentId = false,
-  onBackToContext,
+  breadcrumbParents = [{ label: "Análise de Documentos", to: "/documentos/analise" }],
 }: Props) {
+  const confirm = useConfirmation();
   const contextualMode = workSiteId !== undefined || companyId !== undefined || invalidWorkSiteId || invalidCompanyId;
-  const scopeKey = invalidWorkSiteId ? "invalid-worksite" : invalidCompanyId ? "invalid-supplier" : workSiteId !== undefined ? `worksite:${workSiteId}` : companyId !== undefined ? `supplier:${companyId}` : "global";
-  // DOCUMENTOS
+  const scopeKey = invalidWorkSiteId ? "invalid-worksite" : invalidCompanyId ? "invalid-supplier" : workSiteId !== undefined ? `worksite:${workSiteId}:supplier:${companyId ?? "all"}` : companyId !== undefined ? `supplier:${companyId}` : "global";
   const [documents, setDocuments] = useState<Document[]>([]);
   const [documentsScope, setDocumentsScope] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [documentSelectionError, setDocumentSelectionError] = useState<string | null>(null);
   const [contextNameState, setContextNameState] = useState<{ scope: string; name: string | null } | null>(null);
 
-  // PESQUISA
   const [searchText, setSearchText] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState("asc");
   const itemsPerPage = 4;
 
-  // CARREGAMENTO DOS DOCUMENTOS
   const [loadingDocuments, setLoadingDocuments] = useState(true);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
 
-  // VISUALIZADOR
-  const [fileUrl, setFileUrl] = useState<string | null>(null);
-  const [loadingFile, setLoadingFile] = useState(false);
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileState, setFileState] = useState<{ key: string; url?: string; error?: string } | null>(null);
+  const [viewerError, setViewerError] = useState<string | null>(null);
   const [fileVersion, setFileVersion] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const viewerRef = useRef<HTMLDivElement>(null);
 
   // ANÁLISE AUTOMÁTICA
-  const [analysis, setAnalysis] = useState<DocumentAnalysisResult | null>(null);
 
-  const [loadingAnalysis, setLoadingAnalysis] = useState(false);
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   // APROVAÇÃO
   const [approving, setApproving] = useState(false);
@@ -148,7 +128,7 @@ export default function AvaliarDocumentoPage({
   // RESULTADO DAS DECISÕES
   const [decisionError, setDecisionError] = useState<string | null>(null);
 
-  const [, setDecisionSuccess] = useState<string | null>(null);
+  const [decisionSuccess, setDecisionSuccess] = useState<string | null>(null);
 
   // REPROVAÇÃO
   const [showRejectModal, setShowRejectModal] = useState(false);
@@ -159,15 +139,17 @@ export default function AvaliarDocumentoPage({
   const [showCorrectionModal, setShowCorrectionModal] = useState(false);
   const [sendingCorrection, setSendingCorrection] = useState(false);
   const [correctionError, setCorrectionError] = useState<string | null>(null);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const correctionSubmitting = useRef(false);
 
   const [pendingCorrection, setPendingCorrection] = useState<{
     documentId: number;
     documentName: string;
-    type: string;
     reason: string;
   } | null>(null);
 
-  // DOCUMENTO SELECIONADO
+  const { run: runOperation, finish: finishDecision } = useFormOperation(Boolean(pendingApproval || pendingCorrection || showCorrectionModal || correctionReason));
+
   const scopedDocuments = documentsScope === scopeKey ? documents : [];
   const scopedSelectedId = documentsScope === scopeKey ? selectedId : null;
   const scopedLoading = documentsScope !== scopeKey || loadingDocuments;
@@ -176,6 +158,7 @@ export default function AvaliarDocumentoPage({
   const doc = scopedDocuments.find((item) => item.id === scopedSelectedId) ?? null;
 
   const filteredDocuments = scopedDocuments.filter((item) => {
+    if (statusFilter !== "all" && item.status !== Number(statusFilter)) return false;
     const search = appliedSearch.trim().toLocaleLowerCase("pt-BR");
 
     if (!search) return true;
@@ -211,6 +194,8 @@ export default function AvaliarDocumentoPage({
     return companyComparison !== 0 ? companyComparison : a.id - b.id;
   });
 
+  if (sortOrder === "desc") sortedDocuments.reverse();
+
   const totalPages = Math.max(
     1,
     Math.ceil(sortedDocuments.length / itemsPerPage)
@@ -221,7 +206,7 @@ export default function AvaliarDocumentoPage({
     currentPage * itemsPerPage
   );
 
-  // Load globally without filters, or use the explicit worksite context.
+  // Always resolve the explicit worksite, optionally intersecting the supplier.
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -256,11 +241,8 @@ export default function AvaliarDocumentoPage({
         }
         setContextNameState({ scope: requestScope, name: contextName });
 
-        const result = workSiteId === undefined
-          ? companyId === undefined
-            ? await getDocuments()
-            : await getDocumentsForCompany(companyId, controller.signal)
-          : await getDocumentsForWorkSite(workSiteId, controller.signal);
+        if (workSiteId === undefined) throw new Error("Selecione uma obra para consultar documentos.");
+        const result = await getDocumentsForScope({ workSiteId, companyId }, controller.signal);
 
         if (!active) return;
         setDocuments(result);
@@ -306,98 +288,29 @@ export default function AvaliarDocumentoPage({
     };
   }, [scopeKey, workSiteId, invalidWorkSiteId, companyId, invalidCompanyId, requestedDocumentId, invalidDocumentId]);
 
+  const fileKey = scopeKey + ':' + scopedSelectedId + ':' + fileVersion;
+  const fileUrl = fileState?.key === fileKey ? fileState.url ?? null : null;
+  const loadingFile = scopedSelectedId !== null && fileState?.key !== fileKey;
+  const fileError = viewerError ?? (fileState?.key === fileKey ? fileState.error ?? null : null);
   useEffect(() => {
-    if (scopedSelectedId === null) {
-      setFileUrl(null);
-      setLoadingFile(false);
-      return;
-    }
-
-    let active = true;
+    if (scopedSelectedId === null) return;
+    const controller = new AbortController();
     let objectUrl: string | null = null;
+    downloadDocument(scopedSelectedId, controller.signal).then(blob => {
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setFileState({ key: fileKey, url: objectUrl });
+    }).catch(error => {
+      if (!controller.signal.aborted) setFileState({ key: fileKey, error: error instanceof Error ? error.message : 'Falha no documento.' });
+    });
+    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [scopedSelectedId, fileKey]);
+  const analysisQuery = useCallback(async (signal: AbortSignal) => scopedSelectedId === null ? null : getDocumentAnalysis(scopedSelectedId, signal), [scopedSelectedId]);
+  const analysisState = useScopedQuery(scopeKey + ':' + scopedSelectedId, analysisQuery);
+  const analysis = analysisState.data ?? null;
+  const loadingAnalysis = scopedSelectedId !== null && analysisState.loading;
+  const analysisError = analysisState.error instanceof Error ? analysisState.error.message : null;
 
-    setFileUrl(null);
-    setFileError(null);
-    setLoadingFile(true);
-
-    async function loadFile() {
-      try {
-        const blob = await downloadDocument(scopedSelectedId as number);
-
-        if (!active) return;
-
-        objectUrl = URL.createObjectURL(blob);
-        setFileUrl(objectUrl);
-      } catch (error) {
-        if (!active) return;
-
-        setFileError(
-          error instanceof Error
-            ? error.message
-            : "Não foi possível carregar o documento."
-        );
-      } finally {
-        if (active) {
-          setLoadingFile(false);
-        }
-      }
-    }
-
-    void loadFile();
-
-    return () => {
-      active = false;
-
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl);
-      }
-    };
-  }, [scopedSelectedId, fileVersion]);
-
-  // CARREGAR A ANÁLISE AUTOMÁTICA
-  useEffect(() => {
-    if (scopedSelectedId === null) {
-      setAnalysis(null);
-      setLoadingAnalysis(false);
-      return;
-    }
-
-    let active = true;
-
-    setAnalysis(null);
-    setAnalysisError(null);
-    setLoadingAnalysis(true);
-
-    async function loadAnalysis() {
-      try {
-        const result = await getDocumentAnalysis(scopedSelectedId as number);
-
-        if (active) {
-          setAnalysis(result);
-        }
-      } catch (error) {
-        if (!active) return;
-
-        setAnalysisError(
-          error instanceof Error
-            ? error.message
-            : "Não foi possível carregar a análise automática."
-        );
-      } finally {
-        if (active) {
-          setLoadingAnalysis(false);
-        }
-      }
-    }
-
-    void loadAnalysis();
-
-    return () => {
-      active = false;
-    };
-  }, [scopedSelectedId]);
-
-  // MONITORAR TELA CHEIA
   useEffect(() => {
     function handleFullscreenChange() {
       setIsFullscreen(document.fullscreenElement === viewerRef.current);
@@ -410,7 +323,6 @@ export default function AvaliarDocumentoPage({
     };
   }, []);
 
-  // ABRIR OU FECHAR TELA CHEIA
   async function toggleFullscreen() {
     try {
       if (document.fullscreenElement === viewerRef.current) {
@@ -419,11 +331,14 @@ export default function AvaliarDocumentoPage({
         await viewerRef.current?.requestFullscreen();
       }
     } catch {
-      setFileError("Não foi possível alterar o modo de tela cheia.");
+      setViewerError("Não foi possível alterar o modo de tela cheia.");
     }
   }
 
-  function selectDocument(id: number) {
+  async function selectDocument(id: number) {
+    if (approving || rejecting || sendingCorrection) return;
+    if ((pendingApproval || pendingCorrection || showRejectModal || showCorrectionModal) && !(await confirm("Descartar a decisao em preparo?"))) return;
+    setViewerError(null);
     setSelectedId(id);
     setDocumentSelectionError(null);
 
@@ -435,6 +350,7 @@ export default function AvaliarDocumentoPage({
 
     setPendingApproval(null);
     setPendingCorrection(null);
+    setCorrectionReason("");
 
     setRejectError(null);
     setCorrectionError(null);
@@ -442,11 +358,8 @@ export default function AvaliarDocumentoPage({
 
   async function reloadCurrentDocumentList() {
     try {
-      const updatedDocuments = workSiteId !== undefined
-        ? await getDocumentsForWorkSite(workSiteId)
-        : companyId !== undefined
-          ? await getDocumentsForCompany(companyId)
-          : await getDocuments();
+      if (workSiteId === undefined) throw new Error("Contexto indisponivel.");
+      const updatedDocuments = await getDocumentsForScope({ workSiteId, companyId });
       setDocuments(updatedDocuments);
       setDocumentsScope(scopeKey);
     } catch {
@@ -459,7 +372,7 @@ export default function AvaliarDocumentoPage({
       return;
     }
 
-    const status = getStatus(doc.statusDescription ?? "");
+    const status = doc.status === 2 ? "approved" : doc.status === 3 ? "rejected" : "pending";
 
     if (status === "approved" || status === "rejected") {
       setRejectError("Este documento já possui uma decisão final.");
@@ -474,11 +387,11 @@ export default function AvaliarDocumentoPage({
       setDecisionError(null);
       setDecisionSuccess(null);
 
-      await rejectDocument(documentId, reason);
+      await runOperation(async () => { await decideDocumentInScope({ workSiteId: workSiteId!, companyId }, documentId, "reject", reason); await reloadCurrentDocumentList(); });
 
       setShowRejectModal(false);
 
-      await reloadCurrentDocumentList();
+
     } catch (error) {
       setRejectError(
         error instanceof Error
@@ -490,21 +403,31 @@ export default function AvaliarDocumentoPage({
     }
   }
 
-  function handleRequestCorrection(type: string, reason: string) {
-    if (!doc || sendingCorrection || approving || rejecting) {
+  async function closeCorrection() {
+    if (sendingCorrection || correctionSubmitting.current) return;
+    if (correctionReason.length > 0 && !(await confirm("Descartar o motivo de correção não salvo?"))) return;
+    if (correctionSubmitting.current || !finishDecision()) return;
+    setPendingCorrection(null);
+    setShowCorrectionModal(false);
+    setCorrectionReason("");
+    setCorrectionError(null);
+  }
+
+  function handleRequestCorrection(reason: string) {
+    if (!doc || sendingCorrection || correctionSubmitting.current || approving || rejecting) {
       return;
     }
 
-    const status = getStatus(doc.statusDescription ?? "");
+    const status = getStatus(doc.status);
 
     if (status === "approved" || status === "rejected") {
       setCorrectionError("Este documento já possui uma decisão final.");
       return;
     }
 
-    if (!type.trim() || !reason.trim()) {
+    if (!reason.trim()) {
       setCorrectionError(
-        "Preencha o motivo principal e a descrição detalhada."
+        "Informe o que precisa ser corrigido no documento."
       );
       return;
     }
@@ -514,7 +437,6 @@ export default function AvaliarDocumentoPage({
     setPendingCorrection({
       documentId: doc.id,
       documentName: doc.documentTypeName ?? "Documento",
-      type: type.trim(),
       reason: reason.trim(),
     });
 
@@ -523,9 +445,10 @@ export default function AvaliarDocumentoPage({
 
   // CONFIRMAR SOLICITAÇÃO DE CORREÇÃO
   async function confirmRequestCorrection() {
-    if (!pendingCorrection || sendingCorrection) return;
+    if (!pendingCorrection || sendingCorrection || correctionSubmitting.current || pendingCorrection.documentId !== doc?.id || doc.status !== 1) return;
 
-    const { documentId, type, reason } = pendingCorrection;
+    const { documentId, reason } = pendingCorrection;
+    correctionSubmitting.current = true;
 
     try {
       setSendingCorrection(true);
@@ -533,15 +456,18 @@ export default function AvaliarDocumentoPage({
       setDecisionError(null);
       setDecisionSuccess(null);
 
-      const justification = `Correção solicitada - ${type}: ${reason}`;
+      const justification = `Correção solicitada: ${reason}`;
 
       // O BACKEND REGISTRA ESSA AÇÃO COMO REPROVAÇÃO
-      await rejectDocument(documentId, justification);
+      await runOperation(async () => { await decideDocumentInScope({ workSiteId: workSiteId!, companyId }, documentId, "reject", justification); await reloadCurrentDocumentList(); });
 
+      finishDecision();
       setPendingCorrection(null);
       setShowCorrectionModal(false);
+      setCorrectionReason("");
+      setDecisionSuccess("Correção registrada como reprovação, com a justificativa informada.");
 
-      await reloadCurrentDocumentList();
+
     } catch (error) {
       setPendingCorrection(null);
       setShowCorrectionModal(true);
@@ -552,6 +478,7 @@ export default function AvaliarDocumentoPage({
           : "Não foi possível registrar a solicitação."
       );
     } finally {
+      correctionSubmitting.current = false;
       setSendingCorrection(false);
     }
   }
@@ -562,7 +489,7 @@ export default function AvaliarDocumentoPage({
       return;
     }
 
-    const status = getStatus(doc.statusDescription ?? "");
+    const status = getStatus(doc.status);
 
     if (status === "approved" || status === "rejected") {
       setDecisionError("Este documento já possui uma decisão final.");
@@ -578,7 +505,7 @@ export default function AvaliarDocumentoPage({
   }
 
   async function confirmApproveDocument() {
-    if (!pendingApproval || approving) return;
+    if (!pendingApproval || approving || pendingApproval.id !== doc?.id || doc.status !== 1) return;
 
     const documentId = pendingApproval.id;
 
@@ -587,11 +514,11 @@ export default function AvaliarDocumentoPage({
       setDecisionError(null);
       setDecisionSuccess(null);
 
-      await approveDocument(documentId);
+      await runOperation(async () => { await decideDocumentInScope({ workSiteId: workSiteId!, companyId }, documentId, "approve"); await reloadCurrentDocumentList(); });
 
       setPendingApproval(null);
 
-      await reloadCurrentDocumentList();
+
     } catch (error) {
       setDecisionError(
         error instanceof Error
@@ -605,27 +532,17 @@ export default function AvaliarDocumentoPage({
     }
   }
 
-  const findings = analysis?.findings ?? [];
-
-  const blockingCount = findings.filter(
-    (finding) => finding.severityDescription?.toLowerCase() === "blocking"
-  ).length;
-
-  const warningCount = findings.filter(
-    (finding) => finding.severityDescription?.toLowerCase() === "warning"
-  ).length;
-
-  const finalStatus = doc ? getStatus(doc.statusDescription ?? "") : "pending";
+  const finalStatus = doc ? getStatus(doc.status) : "pending";
 
   const hasFinalDecision =
-    finalStatus === "approved" || finalStatus === "rejected";
+    finalStatus !== "pending";
 
   const processing = approving || rejecting || sendingCorrection;
 
   return (
     <>
       <Header
-        title={contextualMode ? (scopedContextName ? `Análise de Documentos — ${scopedContextName}` : "Análise de Documentos") : "Análise de Documento"}
+        title={contextualMode ? (workSiteId === undefined && scopedContextName ? `Análise de Documentos — ${scopedContextName}` : "Análise de Documentos") : "Análise de Documento"}
         subtitle={
           contextualMode
             ? "Documentos relacionados a esta obra"
@@ -633,24 +550,10 @@ export default function AvaliarDocumentoPage({
               ? (doc.documentTypeName ?? "Documento")
               : "Consultar e analisar documentos enviados"
         }
-        actions={
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              if (contextualMode) {
-                if (onBackToContext) onBackToContext();
-                else onNav("worksites");
-              } else {
-                onNav("admin-suppliers");
-              }
-            }}
-          >
-            {contextualMode ? (workSiteId !== undefined ? "← Voltar para a obra" : companyId !== undefined ? "← Voltar para o fornecedor" : "← Voltar") : "← Voltar"}
-          </button>
-        }
       />
 
       <PageWrapper>
+        {(doc || requestedDocumentId !== undefined || invalidDocumentId || breadcrumbParents[0]?.to !== "/documentos/analise") && <Breadcrumb items={[...breadcrumbParents.map((item, index) => companyId && index === breadcrumbParents.length - 1 && doc?.companyCorporateName ? { ...item, label: doc.companyCorporateName } : item), { label: doc?.documentTypeName || doc?.originalFileName || (requestedDocumentId !== undefined || invalidDocumentId ? loadingDocuments ? "Documento" : "Documento indisponível" : "Análise de Documentos") }]} />}
         {decisionError && (
           <div
             className="card"
@@ -665,7 +568,7 @@ export default function AvaliarDocumentoPage({
           </div>
         )}
 
-        {scopedError && (
+        {!scopedLoading && scopedError && (
           <div
             className="card"
             role="alert"
@@ -678,739 +581,57 @@ export default function AvaliarDocumentoPage({
           </div>
         )}
 
-        {documentSelectionError && (
+        {!scopedLoading && documentSelectionError && (
           <div className="card" role="alert" style={{ marginBottom: 16, color: "#b91c1c" }}>
             {documentSelectionError}
           </div>
         )}
 
-        {scopedLoading && (
-          <div className="card">Carregando documentos...</div>
-        )}
+        {!scopedError && <DocumentTable key={scopeKey} documents={paginatedDocuments} total={filteredDocuments.length} loading={scopedLoading} selectedId={scopedSelectedId}
+          search={searchText} onSearch={setSearchText} onApplySearch={() => { setAppliedSearch(searchText); setCurrentPage(1); }}
+          status={statusFilter} onStatus={value => { setStatusFilter(value); setCurrentPage(1); }}
+          order={sortOrder} onOrder={value => { setSortOrder(value); setCurrentPage(1); }}
+          page={currentPage} pages={totalPages} onPage={setCurrentPage} onSelect={id => void selectDocument(id)} />}
 
-        {!scopedLoading && !scopedError && scopedDocuments.length === 0 && (
-          <div className="card">Nenhum documento encontrado.</div>
-        )}
-
-        {scopedDocuments.length > 0 && (
-          <>
-            <div
-              className="card"
-              style={{
-                marginBottom: 16,
-                padding: 20,
-              }}
-            >
-              <label
-                htmlFor="document-search"
-                style={{
-                  display: "block",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: "#64748b",
-                  marginBottom: 8,
-                }}
-              >
-                Buscar documento
-              </label>
-
-              {/* CAMPO DE PESQUISA */}
-
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setAppliedSearch(searchText);
-                  setCurrentPage(1);
-                }}
-                style={{
-                  display: "flex",
-                  gap: 12,
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <input
-                  id="document-search"
-                  className="input-base"
-                  type="search"
-                  placeholder="Buscar por documento ou fornecedor"
-                  value={searchText}
-                  onChange={(event) => setSearchText(event.target.value)}
-                  style={{
-                    flex: "1 1 280px",
-                    minWidth: 0,
-                  }}
-                />
-
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                  }}
-                >
-                  <Icon name="search" size={16} />
-                  Buscar
-                </button>
-              </form>
-
-              {/* TABELA DE RESULTADOS */}
-
-              <div
-                style={{
-                  marginTop: 20,
-                  overflowX: "auto",
-                }}
-              >
-                <table
-                  style={{
-                    width: "100%",
-                    minWidth: 760,
-                    tableLayout: "fixed",
-                    borderCollapse: "collapse",
-                    fontSize: 13,
-                  }}
-                >
-                  <colgroup>
-                    <col style={{ width: "24%" }} />
-                    <col style={{ width: "24%" }} />
-                    <col style={{ width: "24%" }} />
-                    <col style={{ width: "16%" }} />
-                    <col style={{ width: "12%" }} />
-                  </colgroup>
-                  <thead>
-                    <tr
-                      style={{
-                        borderBottom: "1px solid #e2e8f0",
-                        textAlign: "left",
-                        color: "#64748b",
-                      }}
-                    >
-                      <th style={{ padding: "12px 10px", whiteSpace: "nowrap" }}>DOCUMENTO</th>
-
-                      <th style={{ padding: "12px 10px", whiteSpace: "nowrap" }}>FORNECEDOR</th>
-
-                      <th style={{ padding: "12px 10px", whiteSpace: "nowrap" }}>OBRA</th>
-
-                      <th style={{ padding: "12px 10px" }}>SITUAÇÃO</th>
-
-                      <th style={{ padding: "12px 10px" }}>AÇÃO</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {paginatedDocuments.map((item) => (
-                      <tr
-                        key={item.id}
-                        style={{
-                          borderBottom: "1px solid #f1f5f9",
-                          background:
-                            scopedSelectedId === item.id ? "#f8fafc" : "transparent",
-                        }}
-                      >
-                        <td style={{ padding: "13px 10px", fontWeight: 500, overflow: "hidden" }}>
-                          <div title={item.documentTypeName || "Documento"} style={{ overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
-                            {item.documentTypeName || "Documento"}
-                          </div>
-                        </td>
-
-                        <td style={{ padding: "13px 10px", overflow: "hidden" }}>
-                          <div title={item.companyCorporateName || "-"} style={{ overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
-                            {item.companyCorporateName || "-"}
-                          </div>
-                        </td>
-
-                        <td style={{ padding: "13px 10px", overflow: "hidden" }}>
-                          <div title={item.workSiteName || "-"} style={{ overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
-                            {item.workSiteName || "-"}
-                          </div>
-                        </td>
-
-                        <td style={{ padding: "13px 10px" }}>
-                          <StatusBadge
-                            status={getStatus(item.statusDescription ?? "")}
-                          />
-                        </td>
-
-                        <td style={{ padding: "13px 10px" }}>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => selectDocument(item.id)}
-                          >
-                            <Icon name="eye" size={14} />
-                            Analisar
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-
-                    {filteredDocuments.length === 0 && (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          style={{
-                            padding: 24,
-                            textAlign: "center",
-                            color: "#64748b",
-                          }}
-                        >
-                          Nenhum documento encontrado.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              <div
-                style={{
-                  marginTop: 16,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 12,
-                  flexWrap: "wrap",
-                  fontSize: 12,
-                  color: "#64748b",
-                }}
-              >
-                <span>
-                  {filteredDocuments.length} documento(s) encontrado(s) · Página{" "}
-                  {currentPage} de {totalPages}
-                </span>
-
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                  }}
-                >
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    {/* SETA ANTERIOR */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCurrentPage((page) => Math.max(1, page - 1))
-                      }
-                      disabled={currentPage === 1}
-                      aria-label="Página anterior"
-                      style={{
-                        width: 36,
-                        height: 36,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        border: "none",
-                        borderRadius: 8,
-                        background: "transparent",
-                        color: currentPage === 1 ? "#cbd5e1" : "#64748b",
-                        cursor: currentPage === 1 ? "not-allowed" : "pointer",
-                      }}
-                    >
-                      <Icon name="chevron-left" size={16} />
-                    </button>
-
-                    {/* NÚMEROS DAS PÁGINAS */}
-                    {Array.from(
-                      { length: totalPages },
-                      (_, index) => index + 1
-                    ).map((page) => (
-                      <button
-                        key={page}
-                        type="button"
-                        onClick={() => setCurrentPage(page)}
-                        aria-label={`Ir para página ${page}`}
-                        aria-current={currentPage === page ? "page" : undefined}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          border: "none",
-                          borderRadius: 8,
-                          background:
-                            currentPage === page ? "#fff1f2" : "transparent",
-                          color: currentPage === page ? "#be123c" : "#64748b",
-                          fontSize: 13,
-                          fontWeight: currentPage === page ? 700 : 500,
-                          cursor: "pointer",
-                        }}
-                      >
-                        {page}
-                      </button>
-                    ))}
-
-                    {/* SETA PRÓXIMA */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCurrentPage((page) => Math.min(totalPages, page + 1))
-                      }
-                      disabled={currentPage === totalPages}
-                      aria-label="Próxima página"
-                      style={{
-                        width: 36,
-                        height: 36,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        border: "none",
-                        borderRadius: 8,
-                        background: "transparent",
-                        color:
-                          currentPage === totalPages ? "#cbd5e1" : "#64748b",
-                        cursor:
-                          currentPage === totalPages
-                            ? "not-allowed"
-                            : "pointer",
-                      }}
-                    >
-                      <Icon name="chevron-right" size={16} />
-                    </button>
-                  </div>
-                </div>
+        {doc && <div className={styles.workspace}>
+          <section ref={viewerRef} className={`card ${styles.viewer}`} aria-label="Visualização do documento" aria-busy={loadingFile}>
+            <div className={styles.viewerHeader}>
+              <h3><Icon name="file" size={18} />Visualização do Documento</h3>
+              <div className={styles.viewerActions}>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={loadingFile} onClick={() => setFileVersion(value => value + 1)}><Icon name="refresh" size={13} />Recarregar</button>
+                <button type="button" className={isFullscreen ? "btn btn-ghost btn-sm btn-return" : "btn btn-ghost btn-sm"} disabled={!fileUrl} onClick={() => void toggleFullscreen()}><Icon name={isFullscreen ? "minimize" : "eye"} size={13} />{isFullscreen ? "Sair da tela cheia" : "Tela cheia"}</button>
               </div>
             </div>
-
-            {doc && (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-                  gap: 20,
-                }}
-              >
-                <div
-                  ref={viewerRef}
-                  className="card"
-                  style={{
-                    padding: 0,
-                    overflow: "hidden",
-                    background: "#fff",
-                    display: "flex",
-                    flexDirection: "column",
-                    ...(isFullscreen
-                      ? {
-                          width: "100vw",
-                          height: "100vh",
-                          maxWidth: "none",
-                          maxHeight: "none",
-                          borderRadius: 0,
-                        }
-                      : {}),
-                  }}
-                >
-                  <div
-                    style={{
-                      padding: "12px 16px",
-                      borderBottom: "1px solid #f3f4f6",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 8,
-                      flexWrap: "wrap",
-                      background: "#fff",
-                      flexShrink: 0,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                      }}
-                    >
-                      Visualização do Documento
-                    </span>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 6,
-                      }}
-                    >
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        disabled={loadingFile}
-                        onClick={() => setFileVersion((value) => value + 1)}
-                      >
-                        <Icon name="refresh" size={13} />
-                        Recarregar
-                      </button>
-
-                      <button
-                        className="btn btn-ghost btn-sm"
-                        disabled={!fileUrl}
-                        onClick={() => void toggleFullscreen()}
-                      >
-                        <Icon
-                          name={isFullscreen ? "minimize" : "eye"}
-                          size={13}
-                        />
-
-                        {isFullscreen ? "Sair da tela cheia" : "Tela cheia"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      background: "#f8fafc",
-                      minHeight: isFullscreen ? 0 : 520,
-                      flex: 1,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {loadingFile ? (
-                      <span>Carregando documento...</span>
-                    ) : fileError ? (
-                      <span
-                        style={{
-                          color: "#dc2626",
-                          padding: 20,
-                        }}
-                      >
-                        {fileError}
-                      </span>
-                    ) : fileUrl ? (
-                      doc.contentType?.startsWith("image/") ? (
-                        <img
-                          src={fileUrl}
-                          alt={doc.originalFileName ?? "Documento"}
-                          style={{
-                            width: "100%",
-                            height: isFullscreen ? "100%" : "auto",
-                            maxHeight: isFullscreen ? "none" : "80vh",
-                            objectFit: "contain",
-                          }}
-                        />
-                      ) : (
-                        <iframe
-                          src={fileUrl}
-                          title={doc.originalFileName ?? "Documento"}
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            minHeight: isFullscreen ? 0 : 520,
-                            border: 0,
-                            display: "block",
-                          }}
-                        />
-                      )
-                    ) : (
-                      <span>Arquivo indisponível.</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* COLUNA DIREITA */}
-
-                <div
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 16,
-                  }}
-                >
-                  {/* INFORMAÇÕES DO DOCUMENTO */}
-
-                  <div className="card">
-                    <h3
-                      style={{
-                        margin: "0 0 14px",
-                        fontSize: 14,
-                        fontWeight: 700,
-                      }}
-                    >
-                      Informações
-                    </h3>
-
-                    {[
-                      ["Tipo", doc.documentTypeName],
-                      ["Fornecedor", doc.companyCorporateName],
-                      ["Obra", doc.workSiteName || "-"],
-                      ["Enviado em", formatDate(doc.createdAt)],
-                      ["Validade", formatDate(doc.expirationDate)],
-                      ["Status atual", ""],
-                    ].map(([label, value]) => (
-                      <div
-                        key={label}
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          padding: "8px 0",
-                          borderBottom: "1px solid #f3f4f6",
-                          fontSize: 13,
-                          gap: 10,
-                        }}
-                      >
-                        <span
-                          style={{
-                            color: "#6b7280",
-                            fontWeight: 500,
-                          }}
-                        >
-                          {label}
-                        </span>
-
-                        {label === "Status atual" ? (
-                          <StatusBadge status={finalStatus} />
-                        ) : (
-                          <span
-                            style={{
-                              color: "#0f172a",
-                              fontWeight: 500,
-                              textAlign: "right",
-                            }}
-                          >
-                            {value}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* ANÁLISE AUTOMÁTICA */}
-
-                  <div
-                    className="card"
-                    style={{
-                      background: "#fffbeb",
-                      border: "1px solid #fde68a",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 8,
-                        alignItems: "flex-start",
-                        marginBottom: 12,
-                      }}
-                    >
-                      <Icon name="info" size={16} color="#d97706" />
-
-                      <h4
-                        style={{
-                          margin: 0,
-                          fontSize: 13,
-                          fontWeight: 700,
-                          color: "#92400e",
-                        }}
-                      >
-                        Análise Automática
-                      </h4>
-                    </div>
-
-                    {loadingAnalysis ? (
-                      <p style={{ fontSize: 12 }}>Carregando análise...</p>
-                    ) : analysisError ? (
-                      <p
-                        style={{
-                          fontSize: 12,
-                          color: "#dc2626",
-                        }}
-                      >
-                        {analysisError}
-                      </p>
-                    ) : analysis ? (
-                      <>
-                        <div
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: "#92400e",
-                            marginBottom: 12,
-                          }}
-                        >
-                          Resultado: {getVerdict(analysis.verdictDescription)}
-                        </div>
-
-                        <div
-                          style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 12,
-                          }}
-                        >
-                          {findings.map((finding, index) => {
-                            const severity =
-                              finding.severityDescription?.toLowerCase() ?? "";
-
-                            const blocking = severity === "blocking";
-
-                            const warning = severity === "warning";
-
-                            const color = blocking
-                              ? "#dc2626"
-                              : warning
-                              ? "#d97706"
-                              : "#16a34a";
-
-                            return (
-                              <div
-                                key={`${finding.code}-${index}`}
-                                style={{
-                                  display: "flex",
-                                  alignItems: "flex-start",
-                                  gap: 8,
-                                }}
-                              >
-                                <span
-                                  style={{
-                                    color,
-                                    fontWeight: 700,
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  {blocking || warning ? "⚠" : "✓"}
-                                </span>
-
-                                <div>
-                                  <strong
-                                    style={{
-                                      display: "block",
-                                      fontSize: 12,
-                                      color,
-                                      marginBottom: 3,
-                                    }}
-                                  >
-                                    {blocking
-                                      ? "Problema bloqueante"
-                                      : warning
-                                      ? "Alerta"
-                                      : finding.severityDescription}
-                                  </strong>
-
-                                  <span
-                                    style={{
-                                      fontSize: 12,
-                                      lineHeight: 1.6,
-                                      color: "#374151",
-                                    }}
-                                  >
-                                    {finding.message}
-                                  </span>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        {findings.length === 0 && (
-                          <p
-                            style={{
-                              fontSize: 12,
-                              color: "#6b7280",
-                            }}
-                          >
-                            Nenhuma ocorrência detalhada registrada.
-                          </p>
-                        )}
-
-                        <div
-                          style={{
-                            borderTop: "1px solid #fde68a",
-                            paddingTop: 10,
-                            marginTop: 14,
-                            fontSize: 11,
-                            color: "#92400e",
-                          }}
-                        >
-                          {blockingCount} bloqueio(s) · {warningCount} alerta(s)
-                        </div>
-                      </>
-                    ) : (
-                      <p style={{ fontSize: 12 }}>Análise não disponível.</p>
-                    )}
-
-                    <p
-                      style={{
-                        margin: "12px 0 0",
-                        fontSize: 11,
-                        color: "#92400e",
-                        fontStyle: "italic",
-                      }}
-                    >
-                      A análise automática é auxiliar. A decisão final é do
-                      analista.
-                    </p>
-                  </div>
-
-                  {/* CONCLUIR ANÁLISE */}
-
-                  <div className="card decision-card">
-                    <div className="decision-heading">
-                      <h4>Concluir análise</h4>
-
-                      <p>Selecione a ação adequada para este documento.</p>
-                    </div>
-
-                    <div className="decision-actions">
-                      {/* APROVAR */}
-
-                      <button
-                        className="btn btn-success decision-primary"
-                        onClick={() => handleApproveDocument()}
-                        disabled={processing || hasFinalDecision}
-                      >
-                        <Icon name="check" size={16} />
-
-                        {approving ? "Aprovando..." : "Aprovar documento"}
-                      </button>
-
-                      {/* SOLICITAR CORREÇÃO */}
-
-                      <button
-                        className="btn btn-secondary decision-primary"
-                        onClick={() => {
-                          setCorrectionError(null);
-                          setShowCorrectionModal(true);
-                        }}
-                        disabled={processing || hasFinalDecision}
-                      >
-                        <Icon name="edit" size={16} />
-                        Solicitar correção
-                      </button>
-
-                      <div className="decision-divider">
-                        <span>ou</span>
-                      </div>
-
-                      {/* REPROVAR */}
-
-                      <button
-                        className="btn decision-reject"
-                        onClick={() => {
-                          setRejectError(null);
-                          setShowRejectModal(true);
-                        }}
-                        disabled={processing || hasFinalDecision}
-                      >
-                        <Icon name="x" size={16} />
-                        Reprovar documento
-                      </button>
-                    </div>
-                  </div>
-                </div>
+            <div className={styles.preview}>
+              {loadingFile ? <DocumentPreviewSkeleton /> : fileError ? <span role="alert" className={styles.error}>{fileError}</span> : fileUrl ? doc.contentType?.startsWith("image/") ? <img src={fileUrl} alt={doc.originalFileName ?? "Documento"} /> : <iframe src={fileUrl} title={doc.originalFileName ?? "Documento"} /> : <span>Arquivo indisponível.</span>}
+            </div>
+          </section>
+          <div className={styles.rightColumn}>
+            <section className={`card ${styles.panel}`} aria-labelledby="document-metadata-title">
+              <div className={styles.panelHeading}><h3 id="document-metadata-title"><Icon name="file" size={18} />Metadados do Documento</h3></div>
+              <dl className={styles.metadata}>
+                {[
+                  {label:'Tipo',value:doc.documentTypeName,icon:'file'},
+                  {label:'Fornecedor',value:doc.companyCorporateName,icon:'users'},
+                  {label:'Obra',value:doc.workSiteName,icon:'building'},
+                  {label:'Enviado em',value:formatDate(doc.createdAt),icon:'calendar'},
+                  {label:'Validade',value:formatDate(doc.expirationDate),icon:'calendar'},
+                ].map(item => <div key={item.label}><dt><Icon name={item.icon} size={13} />{item.label}</dt><dd>{item.value || 'Não informado'}</dd></div>)}
+                <div><dt><Icon name="info" size={13} />Status</dt><dd><StatusBadge status={finalStatus} /></dd></div>
+              </dl>
+            </section>
+            <AutomaticAnalysisCard analysis={analysis} loading={loadingAnalysis} error={analysisError} verdict={getVerdict(analysis?.verdictDescription)} />
+            <section className={`card ${styles.panel}`} aria-labelledby="document-decision-title">
+              <div className={styles.panelHeading}><h3 id="document-decision-title"><Icon name="check" size={18} />Decisão</h3></div>
+              <p className={styles.subtitle}>Conclua a análise deste documento.</p>
+              <div className={styles.decisions}>
+                <button type="button" className="btn btn-success" onClick={() => handleApproveDocument()} disabled={processing || hasFinalDecision}><Icon name="check" size={20} /><strong>{approving ? "Aprovando..." : "Aprovar documento"}</strong><small>Confirmar a aprovação do documento.</small></button>
+                <button type="button" className="btn btn-secondary" onClick={() => { setCorrectionError(null); setShowCorrectionModal(true); }} disabled={processing || hasFinalDecision}><Icon name="edit" size={20} /><strong>Solicitar correção</strong><small>Informar os ajustes necessários.</small></button>
+                <button type="button" className="btn decision-reject" onClick={() => { setRejectError(null); setShowRejectModal(true); }} disabled={processing || hasFinalDecision}><Icon name="x" size={20} /><strong>Reprovar documento</strong><small>Registrar o motivo da reprovação.</small></button>
               </div>
-            )}
-          </>
-        )}
+            </section>
+          </div>
+        </div>}
       </PageWrapper>
 
       {/* MODAL DE REPROVAÇÃO */}
@@ -1436,8 +657,10 @@ export default function AvaliarDocumentoPage({
             name: doc.documentTypeName ?? "Documento",
             person: doc.companyCorporateName ?? "",
           }}
-          onClose={() => setShowCorrectionModal(false)}
+          onClose={() => void closeCorrection()}
           onConfirm={handleRequestCorrection}
+          reason={correctionReason}
+          onReasonChange={setCorrectionReason}
           loading={sendingCorrection}
           error={correctionError}
         />
@@ -1448,8 +671,10 @@ export default function AvaliarDocumentoPage({
       {pendingCorrection && (
         <ConfirmarCorrecaoModal
           documentName={pendingCorrection.documentName}
+          reason={pendingCorrection.reason}
           loading={sendingCorrection}
           onCancel={() => {
+            if (correctionSubmitting.current) return;
             setPendingCorrection(null);
             setShowCorrectionModal(true);
           }}
@@ -1467,6 +692,7 @@ export default function AvaliarDocumentoPage({
           onConfirm={() => void confirmApproveDocument()}
         />
       )}
+      {decisionSuccess && <Toast message={decisionSuccess} onClose={() => setDecisionSuccess(null)} />}
     </>
   );
 }

@@ -1,4 +1,6 @@
-﻿import { useId, useRef, useState, type FormEvent } from "react";
+import { useConfirmation } from '../../../../shared/components/confirmationContext';
+import { useFormOperation } from "../../../../app/workSite/useOperation";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { createDocumentType, updateDocumentType } from "../../../../shared/api/documentType";
 import type { DocumentType, DocumentTypeUpdateRequest } from "../../../../shared/types/documentType";
 import Modal from "../../../../shared/components/Modal";
@@ -8,6 +10,10 @@ import { documentCategories, documentSubjects, documentApplicabilities } from ".
 import styles from "../tiposDocumentos.module.css";
 
 export default function DocumentTypeFormModal({ documentType, onClose, onSaved }: { documentType?: DocumentType; onClose: () => void; onSaved: (item: DocumentType) => void }) {
+  const confirm = useConfirmation();
+  const [dirty, setDirty] = useState(false);
+  const { run: runOperation, finish } = useFormOperation(dirty);
+  const close = async () => { if (!busy && (!dirty || (await confirm("Descartar alterações não salvas?"))) && !submitting.current && finish()) onClose(); };
   const id = useId();
   const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -38,26 +44,26 @@ export default function DocumentTypeFormModal({ documentType, onClose, onSaved }
     if (Object.keys(next).length) { requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()); return; }
     const payload: DocumentTypeUpdateRequest = { name, category: Number(category) as DocumentTypeUpdateRequest["category"], appliesTo: Number(appliesTo) as DocumentTypeUpdateRequest["appliesTo"], subject: Number(subject) as DocumentTypeUpdateRequest["subject"], requiresExpirationDate: data.get("requiresExpirationDate") === "on", isConditional: conditional, conditionDescription };
     submitting.current = true; setBusy(true);
-    try { onSaved(documentType ? await updateDocumentType(documentType.id, payload) : await createDocumentType({ ...payload, code })); }
+    try { onSaved(await runOperation(() => documentType ? updateDocumentType(documentType.id, payload) : createDocumentType({ ...payload, code }))); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar o tipo de documento."); }
     finally { submitting.current = false; setBusy(false); }
   }
-  return <Modal title={documentType ? "Editar tipo de documento" : "Novo tipo de documento"} subtitle={documentType ? "Atualizar as regras deste documento" : "Cadastrar um documento exigido dos fornecedores"} icon={documentType ? "edit" : "doc"} className={styles.dialog} busy={busy} onClose={onClose}>
-    <form noValidate className={styles.form} onSubmit={submit} aria-busy={busy} onInput={event => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) clearError(event.target.name); }}>
+  return <Modal title={documentType ? "Editar tipo de documento" : "Novo tipo de documento"} subtitle={documentType ? "Atualizar as regras deste documento" : "Cadastrar um documento exigido dos fornecedores"} icon={documentType ? "edit" : "doc"} className={styles.dialog} busy={busy} onClose={close}>
+    <form noValidate className={styles.form} onSubmit={submit} aria-busy={busy} onInput={event => { setDirty(true); if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) clearError(event.target.name); }}>
       <div className={styles.body}>
         {error && <p role="alert" className={styles.error}>{error}</p>}
         <div className={styles.fields}>
           <label className={styles.field}><span>Código *</span><input autoFocus={!documentType} className="input-base" name="code" placeholder="Ex.: CERTIDAO_FGTS" defaultValue={documentType?.code ?? ""} maxLength={50} disabled={busy || Boolean(documentType)} required aria-invalid={Boolean(errors.code)} aria-describedby={`${id}-code-hint${errors.code ? ` ${id}-code` : ""}`} /><span id={`${id}-code-hint`} className={styles.hint}>{documentType ? "O código não pode ser alterado após o cadastro." : "Identificador único, salvo em letras maiúsculas."}</span>{fieldError("code")}</label>
           <label className={styles.field}><span>Nome *</span><input autoFocus={Boolean(documentType)} className="input-base" name="name" placeholder="Ex.: Certidão Negativa FGTS" defaultValue={documentType?.name ?? ""} maxLength={150} required disabled={busy} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? `${id}-name` : undefined} />{fieldError("name")}</label>
-          <div className={styles.field}><span>Categoria *</span><Select label="Categoria" name="category" value={category} options={documentCategories} onChange={value => { setCategory(value); clearError("category"); }} disabled={busy} required invalid={Boolean(errors.category)} describedBy={errors.category ? `${id}-category` : undefined} />{fieldError("category")}</div>
-          <div className={styles.field}><span>Tipo de fornecedor *</span><Select label="Tipo de fornecedor" name="appliesTo" value={appliesTo} options={documentApplicabilities} onChange={value => { setAppliesTo(value); clearError("appliesTo"); }} disabled={busy} required invalid={Boolean(errors.appliesTo)} describedBy={errors.appliesTo ? `${id}-appliesTo` : undefined} />{fieldError("appliesTo")}</div>
-          <div className={`${styles.field} ${styles.full}`}><span>Documento de *</span><Select label="Documento de" name="subject" value={subject} options={documentSubjects} onChange={value => { setSubject(value); clearError("subject"); }} disabled={busy} required invalid={Boolean(errors.subject)} describedBy={errors.subject ? `${id}-subject` : undefined} />{fieldError("subject")}</div>
+          <div className={styles.field}><span>Categoria *</span><Select label="Categoria" name="category" value={category} options={documentCategories} onChange={value => { setDirty(true); setCategory(value); clearError("category"); }} disabled={busy} required invalid={Boolean(errors.category)} describedBy={errors.category ? `${id}-category` : undefined} />{fieldError("category")}</div>
+          <div className={styles.field}><span>Tipo de fornecedor *</span><Select label="Tipo de fornecedor" name="appliesTo" value={appliesTo} options={documentApplicabilities} onChange={value => { setDirty(true); setAppliesTo(value); clearError("appliesTo"); }} disabled={busy} required invalid={Boolean(errors.appliesTo)} describedBy={errors.appliesTo ? `${id}-appliesTo` : undefined} />{fieldError("appliesTo")}</div>
+          <div className={`${styles.field} ${styles.full}`}><span>Documento de *</span><Select label="Documento de" name="subject" value={subject} options={documentSubjects} onChange={value => { setDirty(true); setSubject(value); clearError("subject"); }} disabled={busy} required invalid={Boolean(errors.subject)} describedBy={errors.subject ? `${id}-subject` : undefined} />{fieldError("subject")}</div>
           <Switch className={styles.full} name="requiresExpirationDate" defaultChecked={documentType?.requiresExpirationDate ?? false} disabled={busy} label="Exigir data de validade" />
-          <Switch className={styles.full} checked={conditional} onChange={event => { setConditional(event.target.checked); clearError("conditionDescription"); }} disabled={busy} label="Documento condicional" />
+          <Switch className={styles.full} checked={conditional} onChange={event => { setDirty(true); setConditional(event.target.checked); clearError("conditionDescription"); }} disabled={busy} label="Documento condicional" />
           {conditional && <label className={`${styles.field} ${styles.full}`}><span>Descrição da condição *</span><textarea className="input-base" name="conditionDescription" rows={3} placeholder="Ex.: Exigido apenas para funcionários que trabalham em altura" defaultValue={documentType?.conditionDescription ?? ""} maxLength={300} required disabled={busy} aria-invalid={Boolean(errors.conditionDescription)} aria-describedby={errors.conditionDescription ? `${id}-conditionDescription` : undefined} />{fieldError("conditionDescription")}</label>}
         </div>
       </div>
-      <footer className={styles.footer}><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Salvando..." : documentType ? "Salvar alterações" : "Cadastrar tipo"}</button></footer>
+      <footer className={styles.footer}><button type="button" className="btn btn-secondary btn-return" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Salvando..." : documentType ? "Salvar alterações" : "Cadastrar tipo"}</button></footer>
     </form>
   </Modal>;
 }

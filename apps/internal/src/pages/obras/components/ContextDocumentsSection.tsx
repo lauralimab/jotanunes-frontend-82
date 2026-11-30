@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { getDocumentsForCompany, getDocumentsForWorkSite } from "../../../shared/api/document";
+import { getDocumentsForScope } from "../../../shared/api/document";
 import type { Document } from "../../../shared/types/document";
 import Icon from "../../../shared/components/Icon";
 import StatusBadge from "../../../shared/components/StatusBadge";
@@ -14,14 +14,8 @@ function documentName(document: Document) {
   return document.documentTypeName || document.originalFileName || "Documento";
 }
 
-function getStatus(value: string | null) {
-  const status = value?.toLocaleLowerCase("pt-BR") ?? "";
-  if (status.includes("approv") || status.includes("aprov")) return "approved";
-  if (status.includes("reject") || status.includes("reprov")) return "rejected";
-  if (status.includes("correct") || status.includes("corre")) return "correction";
-  if (status.includes("expir") || status.includes("venc")) return "expired";
-  if (status.includes("wait") || status.includes("envio")) return "waiting";
-  return "pending";
+function getStatus(value: number) {
+  return value === 1 ? 'pending' : value === 2 ? 'approved' : value === 3 ? 'rejected' : 'Situação desconhecida';
 }
 
 type SharedProps = {
@@ -34,7 +28,7 @@ type SharedProps = {
 
 type Props = SharedProps & ({
   workSiteId: number;
-  companyId?: never;
+  companyId?: number;
 } | {
   companyId: number;
   workSiteId?: never;
@@ -43,9 +37,9 @@ type Props = SharedProps & ({
 export default function ContextDocumentsSection(props: Props) {
   const workSiteId = props.workSiteId;
   const companyId = props.companyId;
-  const scopeId = workSiteId ?? companyId!;
+
   const supplierScope = companyId !== undefined;
-  const scopeKey = `${supplierScope ? "supplier" : "worksite"}:${scopeId}`;
+  const scopeKey = `worksite:${workSiteId ?? "global"}:supplier:${companyId ?? "all"}`;
   const { initialSearch = "", initialPage = 1, initialOrder = "asc", initialSort = "document", onAnalyze } = props;
   const [search, setSearch] = useState(initialSearch);
   const [currentPage, setCurrentPage] = useState(initialPage);
@@ -68,14 +62,12 @@ export default function ContextDocumentsSection(props: Props) {
     const serverOrder = serverOrderBy !== undefined && serverOrderDirection !== undefined
       ? { orderBy: serverOrderBy, orderDirection: serverOrderDirection }
       : undefined;
-    const request = supplierScope
-      ? getDocumentsForCompany(scopeId, controller.signal, serverOrder)
-      : getDocumentsForWorkSite(scopeId, controller.signal, serverOrder);
+    const request = getDocumentsForScope(workSiteId === undefined ? { companyId: companyId! } : { workSiteId, companyId }, controller.signal, serverOrder);
     request
       .then(documents => { if (active) setResult({ requestKey, documents }); })
       .catch(error => { if (active) setResult({ requestKey, error }); });
     return () => { active = false; controller.abort(); };
-  }, [scopeId, requestKey, serverOrderBy, serverOrderDirection, supplierScope]);
+  }, [workSiteId, companyId, requestKey, serverOrderBy, serverOrderDirection]);
 
   const state = result?.requestKey === requestKey ? result : null;
   const loading = state === null;
@@ -136,8 +128,8 @@ export default function ContextDocumentsSection(props: Props) {
               : pageDocuments.map(document => <tr key={document.id}>
                 <td className={styles.truncatedCell} title={documentName(document)}>{documentName(document)}</td>
                 <td className={styles.truncatedCell} title={document.companyCorporateName || "—"}>{document.companyCorporateName || "—"}</td>
-                <td className={styles.statusCell} title={document.statusDescription || "Situação indisponível"}><StatusBadge status={getStatus(document.statusDescription)} /></td>
-                <td><button type="button" className="btn btn-primary btn-sm" onClick={() => onAnalyze(document.id, search, safePage, sortKey, sortDirection)}><Icon name="eye" size={14} />Analisar</button></td>
+                <td className={styles.statusCell} title={document.statusDescription || "Situação indisponível"}><StatusBadge status={getStatus(document.status)} /></td>
+                <td><button type="button" className="btn btn-secondary btn-sm btn-md" onClick={() => onAnalyze(document.id, search, safePage, sortKey, sortDirection)}><Icon name="eye" size={14} />{document.status === 2 || document.status === 3 ? "Visualizar" : "Analisar"}</button></td>
               </tr>)}
             {!loading && !filteredDocuments.length && <tr><td colSpan={4} className={styles.message}>{documents.length === 0 ? supplierScope ? "Este fornecedor ainda não possui documentos." : "Esta obra ainda não possui documentos." : "Nenhum documento corresponde à pesquisa."}</td></tr>}
             {!loading && filteredDocuments.length > 0 && pageDocuments.length === 0 && <tr><td colSpan={4} className={styles.message}>Nenhum documento encontrado nesta página.</td></tr>}

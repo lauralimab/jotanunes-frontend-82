@@ -35,15 +35,9 @@ export default function ConfirmarAprovacaoModal({
             onClick={onCancel}
             disabled={loading}
             aria-label="Fechar"
-            style={{
-              border: 0,
-              background: "transparent",
-              color: "#94a3b8",
-              fontSize: 24,
-              cursor: "pointer",
-            }}
+            className="btn btn-ghost btn-icon btn-return"
           >
-            ×
+            <Icon name="x" size={18} />
           </button>
         </div>
 
@@ -95,7 +89,7 @@ export default function ConfirmarAprovacaoModal({
         >
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary btn-return"
             onClick={onCancel}
             disabled={loading}
           >

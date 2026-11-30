@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import ModalSurface from "../../../../shared/components/ModalSurface";
 import Icon from "../../../../shared/components/Icon";
 
 type Props = {
@@ -8,7 +8,9 @@ type Props = {
     person: string;
   };
   onClose: () => void;
-  onConfirm: (type: string, reason: string) => void;
+  reason: string;
+  onReasonChange: (reason: string) => void;
+  onConfirm: (reason: string) => void;
   loading: boolean;
   error: string | null;
 };
@@ -17,25 +19,18 @@ export default function SolicitarCorrecaoModal({
   doc,
   onClose,
   onConfirm,
+  reason,
+  onReasonChange,
   loading,
   error,
 }: Props) {
-  const [reason, setReason] = useState("");
-
   const canSubmit = reason.trim().length > 0 && !loading;
 
   return (
-    <div
-      className="modal-overlay"
-      onClick={() => {
-        if (!loading) onClose();
-      }}
-    >
-      <div
+    <ModalSurface labelledBy="correction-title" busy={loading} onClose={onClose}>
+      <form
         className="modal-box"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="correction-title"
+        onSubmit={event => { event.preventDefault(); if (canSubmit) onConfirm(reason.trim()); }}
         onClick={(event) => event.stopPropagation()}
         style={{
           maxWidth: 510,
@@ -63,15 +58,9 @@ export default function SolicitarCorrecaoModal({
             onClick={onClose}
             disabled={loading}
             aria-label="Fechar"
-            style={{
-              border: 0,
-              background: "transparent",
-              fontSize: 24,
-              color: "#94a3b8",
-              cursor: "pointer",
-            }}
+            className="btn btn-ghost btn-icon btn-return"
           >
-            ×
+            <Icon name="x" size={18} />
           </button>
         </div>
 
@@ -121,7 +110,10 @@ export default function SolicitarCorrecaoModal({
           rows={4}
           maxLength={1000}
           value={reason}
-          onChange={(event) => setReason(event.target.value)}
+          onChange={(event) => onReasonChange(event.target.value)}
+          required
+          autoFocus
+          aria-describedby="correction-reason-count"
           placeholder="Descreva quais informações precisam ser corrigidas..."
           disabled={loading}
           style={{
@@ -144,7 +136,7 @@ export default function SolicitarCorrecaoModal({
             marginTop: 5,
           }}
         >
-          {reason.length}/1000
+          <span id="correction-reason-count">{reason.length}/1000</span>
         </div>
 
         <div
@@ -194,7 +186,7 @@ export default function SolicitarCorrecaoModal({
         >
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary btn-return"
             onClick={onClose}
             disabled={loading}
           >
@@ -202,16 +194,15 @@ export default function SolicitarCorrecaoModal({
           </button>
 
           <button
-            type="button"
+            type="submit"
             className="btn btn-secondary"
             disabled={!canSubmit}
-            onClick={() => void onConfirm("", reason.trim())}
           >
             <Icon name="edit" size={15} />
             {loading ? "Enviando..." : "Enviar solicitação"}
           </button>
         </div>
-      </div>
-    </div>
+      </form>
+    </ModalSurface>
   );
 }

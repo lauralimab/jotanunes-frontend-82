@@ -1,6 +1,5 @@
+import { AuthContext } from "./auth";
 import {
-  createContext,
-  useContext,
   useEffect,
   useState,
   type ReactNode,
@@ -28,22 +27,6 @@ import type {
 
 import ToastProvider from "../shared/components/ToastProvider";
 
-type AuthContextValue = {
-  auth: AuthToken | null;
-
-  isCheckingSession: boolean;
-
-  handleLogin: (
-    authToken: AuthToken,
-  ) => void;
-
-  handleLogout: () => Promise<void>;
-
-  handleChangePassword: (
-    data: ChangePasswordRequest,
-  ) => Promise<void>;
-};
-
 type AuthProviderProps = {
   children: ReactNode;
 };
@@ -51,11 +34,6 @@ type AuthProviderProps = {
 type AppProvidersProps = {
   children: ReactNode;
 };
-
-const AuthContext =
-  createContext<AuthContextValue | null>(
-    null,
-  );
 
 function AuthProvider({
   children,
@@ -237,19 +215,6 @@ function AuthProvider({
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const context =
-    useContext(AuthContext);
-
-  if (!context) {
-    throw new Error(
-      "useAuth deve ser utilizado dentro de AppProviders.",
-    );
-  }
-
-  return context;
 }
 
 export default function AppProviders({

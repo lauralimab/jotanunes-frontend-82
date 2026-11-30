@@ -18,7 +18,7 @@ export default function NotificacoesPage() {
       <Header title="Notificações" subtitle={`${unread} não lida(s)`}
         actions={<button className="btn btn-secondary btn-sm" onClick={() => setItems(items.map(n => ({ ...n, read: true })))}>Marcar todas como lidas</button>} />
       <PageWrapper>
-        <div style={{ maxWidth: 720, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {items.map(n => {
             const cfg = iconMap[n.type];
             return (

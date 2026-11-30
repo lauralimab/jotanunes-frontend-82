@@ -1,11 +1,21 @@
+import { useConfirmation } from '../../../../shared/components/confirmationContext';
+import RequestWorkSiteCombobox from './RequestWorkSiteCombobox';
+import Icon from '../../../../shared/components/Icon';
+import Skeleton from '../../../../shared/components/Skeleton';
+import { validateSupplyRequestDraft } from "../../../../shared/domain/supplyRequestDraft";
+import { useWorkSite } from "../../../../app/workSite/context";
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { useFormOperation } from "../../../../app/workSite/useOperation";
+import { getWorkSite } from "../../../../shared/api/worksite";
+import ModalSurface from '../../../../shared/components/ModalSurface';
+import NovoFornecedorModal from '../../Empresas/components/NovoFornecedorModal';
 
 import {
   createSupplyRequest,
@@ -31,9 +41,10 @@ import type {
 import type { Company } from "../../../../shared/types/company";
 import styles from "./CreateSupplyRequestModal.module.css";
 
-type Props = ({ mode?: "supplier"; companyId: number; supplierType: SupplierType } | { mode: "worksite"; workSite: WorkSite }) & {
+type Props = ({ mode?: "supplier"; companyId: number; supplierType: SupplierType | 3 } | { mode: "worksite"; workSite: WorkSite }) & {
   onClose: () => void;
   onCreated: () => void;
+  initialWorkSiteId?: number;
 };
 
 type DocumentGroupProps = {
@@ -244,12 +255,37 @@ function DocumentGroup({
 }
 
 export default function CreateSupplyRequestModal(props: Props) {
+  const confirm = useConfirmation();
+  const modalTitleId = useId();
+  const { activeWorkSiteId } = useWorkSite();
   const isWorkSiteMode = props.mode === "worksite";
-  const fixedWorkSite = isWorkSiteMode ? props.workSite : null;
+  const originId = isWorkSiteMode ? props.workSite.id : props.initialWorkSiteId ?? activeWorkSiteId;
+  const [requestType, setRequestType] = useState<SupplierType>(1);
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
+  const [creatingSupplier, setCreatingSupplier] = useState(false);
+  const [resumingSupplier, setResumingSupplier] = useState(false);
+  const [registrationNotice, setRegistrationNotice] = useState('');
+  const supplierInputRef = useRef<HTMLInputElement>(null);
+  const restoreSupplierFocus = useRef(false);
+  const restoredDocumentSelection = useRef<{ companyId: number; ids: Set<number> } | null>(null);
+  useEffect(() => {
+    if (resumingSupplier) {
+      // Let the registration dialog finish its native close/overflow cleanup before reopening.
+      const frame = requestAnimationFrame(() => setResumingSupplier(false));
+      return () => cancelAnimationFrame(frame);
+    }
+    if (!creatingSupplier && restoreSupplierFocus.current) {
+      const frame = requestAnimationFrame(() => {
+        supplierInputRef.current?.focus();
+        restoreSupplierFocus.current = false;
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [creatingSupplier, resumingSupplier]);
   const companyId = isWorkSiteMode ? selectedCompany?.id ?? null : props.companyId;
-  const supplierType = isWorkSiteMode ? selectedCompany?.supplierType ?? null : props.supplierType;
-  const [workSiteId, setWorkSiteId] = useState(isWorkSiteMode ? String(props.workSite.id) : "");
+  const companyType = isWorkSiteMode ? selectedCompany?.supplierType ?? null : props.supplierType;
+  const supplierType = companyType === 3 ? requestType : companyType;
+  const [workSiteId, setWorkSiteId] = useState(originId ? String(originId) : "");
   const [requiredWorkerCount, setRequiredWorkerCount] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [workSiteResult, setWorkSiteResult] = useState<{ sites: WorkSite[]; error?: unknown } | null>(null);
@@ -268,37 +304,50 @@ export default function CreateSupplyRequestModal(props: Props) {
   const supplierLoadingMore = useRef(false);
 
   useEffect(() => {
-    if (isWorkSiteMode) return;
     let active = true;
-    getWorkSites()
+    const controller = new AbortController();
+    getWorkSites(controller.signal)
       .then(sites => { if (active) setWorkSiteResult({ sites }); })
       .catch(cause => { if (active) setWorkSiteResult({ sites: [], error: cause }); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [isWorkSiteMode]);
 
-  const documentKey = companyId && supplierType ? `${companyId}:${supplierType}` : "";
+  const documentKey = companyId && supplierType && workSiteId ? `${workSiteId}:${companyId}:${supplierType}` : "";
   useEffect(() => {
     if (!documentKey || companyId === null || supplierType === null) return;
     let active = true;
-    getSupplyRequestDocumentOptions(companyId, supplierType)
+    const controller = new AbortController();
+    getSupplyRequestDocumentOptions(companyId, supplierType, controller.signal)
       .then(options => {
         if (!active) return;
         setDocumentResult({ key: documentKey, options });
         const allItems = [...options.companyOnboarding, ...options.companyRecurring, ...options.workerOnboarding, ...options.workerRecurring];
-        setSelectedIds(new Set(allItems.filter(item => item.selected).map(item => item.documentTypeId)));
+        const restored = restoredDocumentSelection.current;
+        if (restored?.companyId === companyId) {
+          setSelectedIds(new Set(allItems.filter(item => restored.ids.has(item.documentTypeId)).map(item => item.documentTypeId)));
+          restoredDocumentSelection.current = null;
+        } else setSelectedIds(new Set(allItems.filter(item => item.selected).map(item => item.documentTypeId)));
       })
       .catch(cause => { if (active) setDocumentResult({ key: documentKey, error: cause }); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [documentKey, companyId, supplierType]);
 
   const documentState = documentResult?.key === documentKey ? documentResult : null;
   const options = documentState?.options ?? null;
   const documentLoading = Boolean(documentKey) && documentState === null;
-  const workSites = isWorkSiteMode ? [fixedWorkSite!] : workSiteResult?.sites ?? [];
-  const workSiteLoading = !isWorkSiteMode && workSiteResult === null;
-  const loadError = !isWorkSiteMode && workSiteResult?.error ? workSiteResult.error : documentState?.error;
-  const loading = workSiteLoading || (!isWorkSiteMode && documentLoading);
-  const onClose = props.onClose;
+  const workSites = workSiteResult?.sites ?? [];
+  const workSiteLoading = workSiteResult === null;
+  const loadError = workSiteResult?.error ? workSiteResult.error : documentState?.error;
+  const loading = workSiteLoading;
+  const [dirty, setDirty] = useState(false);
+  const { run: runOperation, finish: finishOperation } = useFormOperation(dirty);
+  const submitRef = useRef(false);
+  const onClose = async () => {
+    if (saving || submitRef.current || (dirty && !(await confirm('Descartar alterações da solicitação?')))) return;
+    if (submitRef.current || !finishOperation()) return;
+    setDirty(false);
+    props.onClose();
+  };
   const onCreated = props.onCreated;
 
   const searchSuppliers = useCallback(async (query: string, pageNumber: number, append: boolean, version: number) => {
@@ -311,18 +360,18 @@ export default function CreateSupplyRequestModal(props: Props) {
       ]);
       if (version !== supplierSearchVersion.current) return;
       const pages = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
-      if (!pages.length) throw results.find(result => result.status === "rejected")?.reason ?? new Error("N?o foi poss?vel pesquisar fornecedores.");
+      if (!pages.length) throw results.find(result => result.status === "rejected")?.reason ?? new Error("Não foi possível pesquisar fornecedores.");
       const companies = pages.flatMap(page => page.items).filter((company, index, all) => all.findIndex(item => item.id === company.id) === index);
       setSupplierResults(current => append
         ? [...current, ...companies.filter(company => !current.some(item => item.id === company.id))]
         : companies);
       setSupplierTotalPages(Math.max(...pages.map(page => page.totalPages)));
       setSupplierPageNumber(pageNumber);
-      setSupplierError(results.some(result => result.status === "rejected") ? "Parte dos resultados n?o p?de ser carregada." : "");
+      setSupplierError(results.some(result => result.status === "rejected") ? "Parte dos resultados não pôde ser carregada." : "");
     } catch (cause) {
       if (version !== supplierSearchVersion.current) return;
       if (!append) setSupplierResults([]);
-      setSupplierError(cause instanceof Error ? cause.message : "N?o foi poss?vel pesquisar fornecedores.");
+      setSupplierError(cause instanceof Error ? cause.message : "Não foi possível pesquisar fornecedores.");
     } finally {
       if (version === supplierSearchVersion.current) setSupplierLoading(false);
       if (version === supplierSearchVersion.current) supplierLoadingMore.current = false;
@@ -346,18 +395,38 @@ export default function CreateSupplyRequestModal(props: Props) {
     void searchSuppliers(supplierSearch.trim(), supplierPageNumber + 1, true, supplierSearchVersion.current);
   }
 
-  function selectSupplier(company: Company) {
+  function selectSupplier(company: Company, preserveDraft = false) {
     supplierSearchVersion.current += 1;
     setSelectedCompany(company);
     setSupplierSearch(company.corporateName || company.tradeName || `Fornecedor #${company.id}`);
     setSupplierMenuOpen(false);
     setSupplierLoading(false);
+    if (preserveDraft) restoredDocumentSelection.current = options ? { companyId: company.id, ids: new Set(selectedIds) } : null;
+    else { restoredDocumentSelection.current = null; setRequiredWorkerCount(""); setRegistrationNotice(''); }
     setSelectedIds(new Set());
-    setRequiredWorkerCount("");
     setError("");
   }
 
+  function resumeRequest(company?: Company) {
+    restoreSupplierFocus.current = true;
+    setResumingSupplier(true);
+    setCreatingSupplier(false);
+    if (!company) return;
+    if (Number.isSafeInteger(company.id) && company.id > 0 && [1, 2, 3].includes(company.supplierType)) {
+      selectSupplier(company, true);
+      setDirty(true);
+      setRegistrationNotice('Fornecedor cadastrado e selecionado. O vínculo com a obra será criado somente ao salvar a solicitação.');
+    } else {
+      setSelectedCompany(null);
+      setSelectedIds(new Set());
+      setSupplierSearch(company.corporateName || company.tradeName || '');
+      setDirty(true);
+      setRegistrationNotice('Fornecedor cadastrado. Pesquise e selecione o cadastro para continuar a solicitação.');
+    }
+  }
+
   function clearSupplier() {
+    setRegistrationNotice('');
     supplierSearchVersion.current += 1;
     setSelectedCompany(null);
     setSupplierSearch("");
@@ -413,7 +482,8 @@ export default function CreateSupplyRequestModal(props: Props) {
   }
 
   async function handleSubmit() {
-    const requestWorkSiteId = fixedWorkSite?.id ?? Number(workSiteId);
+    if (submitRef.current || saving) return;
+    const requestWorkSiteId = Number(workSiteId);
     if (!requestWorkSiteId) {
       setError(
         "Selecione uma obra.",
@@ -458,7 +528,11 @@ export default function CreateSupplyRequestModal(props: Props) {
     setError("");
 
     try {
-      await createSupplyRequest({
+      submitRef.current = true;
+      await runOperation(async () => {
+      const verifiedSite = await getWorkSite(requestWorkSiteId);
+      if (!verifiedSite || verifiedSite.id !== requestWorkSiteId || documentState?.key !== documentKey) throw new Error("Revalide a obra e os documentos antes de salvar.");
+      await createSupplyRequest(validateSupplyRequestDraft({
         companyId,
         workSiteId: requestWorkSiteId,
         supplierType,
@@ -470,10 +544,11 @@ export default function CreateSupplyRequestModal(props: Props) {
           Array.from(
             selectedIds,
           ),
-      });
+      }, options));
 
+      });
       onCreated();
-      onClose();
+      props.onClose();
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -481,87 +556,66 @@ export default function CreateSupplyRequestModal(props: Props) {
           : "Não foi possível criar a solicitação.",
       );
     } finally {
+      submitRef.current = false;
       setSaving(false);
     }
   }
 
-  return createPortal(
-    <div
-      className="modal-overlay"
-      onClick={
-        saving
-          ? undefined
-          : onClose
-      }
+  // Keep this component's draft alive, with only one native modal mounted at a time.
+  if (creatingSupplier) return <NovoFornecedorModal onClose={() => resumeRequest()} onSaved={resumeRequest} />;
+  if (resumingSupplier) return null;
+
+  return (
+    <ModalSurface labelledBy={modalTitleId} busy={saving} onClose={onClose}
+      onChange={() => setDirty(true)}
     >
       <div
-        className={`modal-box ${styles.dialog} ${isWorkSiteMode ? styles.worksiteDialog : ""}`}
+        className={`modal-box ${styles.dialog}`}
         onClick={(event) =>
           event.stopPropagation()
         }
       >
         <div className={styles.header}>
           <div>
-            <h3 className={styles.title}>
+            <h3 id={modalTitleId} className={styles.title}>
               Nova solicitação
             </h3>
 
             <p className={styles.description}>
-              {isWorkSiteMode ? "A obra está definida. Selecione o fornecedor e os documentos exigidos." : "Defina a obra e os documentos que serão exigidos do fornecedor."}
+              {isWorkSiteMode ? "A obra de origem está preenchida e pode ser alterada. Selecione o fornecedor e os documentos exigidos." : "Defina a obra e os documentos que serão exigidos do fornecedor."}
             </p>
           </div>
 
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-ghost btn-icon btn-return"
+            aria-label="Fechar modal"
             onClick={onClose}
             disabled={saving}
           >
-            Fechar
+            <Icon name="x" size={18} />
           </button>
         </div>
 
-        <div className={styles.body}>
+        <div className={styles.body} aria-busy={loading}>
         {loading ? (
-          <div
-            style={{
-              padding: 40,
-              textAlign: "center",
-              color: "#6b7280",
-            }}
-          >
-            Carregando...
+          <div role="status" aria-label="Carregando dados da solicitação" className={`${styles.fields} ${isWorkSiteMode ? styles.worksiteFields : ""}`}>
+            {(isWorkSiteMode ? [0, 1] : [0]).map(field => <div key={field} className={styles.skeletonField}>
+              <Skeleton width="35%" height={12} />
+              <Skeleton width="100%" height={40} borderRadius={8} />
+            </div>)}
           </div>
-        ) : (options || isWorkSiteMode) && (!loadError || isWorkSiteMode) ? (
+        ) : !workSiteResult?.error ? (
           <>
             <div className={`${styles.fields} ${isWorkSiteMode ? styles.worksiteFields : ""}`}>
-              <div>
-                <label
-                  htmlFor="supply-request-worksite"
-                  style={{
-                    display: "block",
-                    marginBottom: 6,
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "#6b7280",
-                  }}
-                >
-                  Obra
-                </label>
-
-                {fixedWorkSite ? <input id="supply-request-worksite" className={`input-base ${styles.fixedField}`} aria-label="Obra selecionada" disabled value={fixedWorkSite.name} /> : <Select
-                  label="Selecionar obra"
-                  value={workSiteId}
-                  placeholder="Selecione a obra"
-                  options={workSites.map(workSite => ({ value: String(workSite.id), label: workSite.name }))}
-                  onChange={setWorkSiteId}
-                />}
-              </div>
+              <RequestWorkSiteCombobox sites={workSites} value={workSiteId} disabled={saving}
+                onChange={value => { setWorkSiteId(value); setSelectedIds(new Set()); setRequiredWorkerCount(""); setDirty(true); }} />
 
               {isWorkSiteMode && <div className={styles.supplierPicker}>
                 <label htmlFor="supply-request-supplier-search" style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "#6b7280" }}>Fornecedor</label>
                 <div className={styles.supplierCombobox}>
                   <input
+                    ref={supplierInputRef}
                     id="supply-request-supplier-search"
                     className={`input-base ${styles.supplierInput}`}
                     type="text"
@@ -582,6 +636,7 @@ export default function CreateSupplyRequestModal(props: Props) {
                         setError("");
                       }
                       supplierSearchVersion.current += 1;
+                      setRegistrationNotice('');
                       setSupplierSearch(event.target.value);
                       setSupplierResults([]);
                       setSupplierTotalPages(0);
@@ -603,8 +658,8 @@ export default function CreateSupplyRequestModal(props: Props) {
                         event.preventDefault();
                         const company = supplierResults[activeSupplierIndex];
                         if (company) selectSupplier(company);
-                      } else if (event.key === "Escape") {
-                        setSupplierMenuOpen(false);
+                      } else if (event.key === "Escape" && supplierMenuOpen) {
+                        event.preventDefault(); event.stopPropagation(); setSupplierMenuOpen(false);
                       }
                     }}
                   />
@@ -629,9 +684,12 @@ export default function CreateSupplyRequestModal(props: Props) {
                     {!supplierLoading && !supplierError && supplierSearch.trim() && !supplierResults.length && <div className={styles.supplierStatus} role="status">Nenhum fornecedor encontrado</div>}
                   </div>}
                 </div>
+                <button type="button" className={styles.registerSupplier} disabled={saving}
+                  onClick={() => { setSupplierMenuOpen(false); setRegistrationNotice(''); setCreatingSupplier(true); }}><Icon name="plus" size={13} />Fornecedor não encontrado? Cadastrar novo</button>
+                {registrationNotice && <p className={styles.registrationNotice} role="status">{registrationNotice}</p>}
               </div>}
 
-              <div className={styles.supplyTypeField}>
+              {companyType !== null && <div className={styles.supplyTypeField}>
                 <label
                   style={{
                     display: "block",
@@ -644,7 +702,7 @@ export default function CreateSupplyRequestModal(props: Props) {
                   Tipo de fornecimento
                 </label>
 
-                {isWorkSiteMode ? <input
+                {companyType === 3 ? <Select label="Tipo de fornecimento da solicitação" value={String(requestType)} options={[{ value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }]} disabled={saving} onChange={value => { setRequestType(Number(value) as SupplierType); setSelectedIds(new Set()); setDirty(true); }} /> : isWorkSiteMode ? <input
                   className={`input-base ${styles.fixedField}`}
                   aria-label="Tipo de fornecimento"
                   disabled
@@ -661,7 +719,7 @@ export default function CreateSupplyRequestModal(props: Props) {
                 >
                   {supplierType === 1 ? "Material" : supplierType === 2 ? "Mão de obra" : "Selecione um fornecedor"}
                 </div>}
-              </div>
+              </div>}
 
               {supplierType === 2 && (
                 <div>
@@ -700,7 +758,26 @@ export default function CreateSupplyRequestModal(props: Props) {
               )}
             </div>
 
-            {options ? <>
+            <div aria-busy={documentLoading}>
+            {documentLoading ? <section className={styles.documents} role="status" aria-label="Carregando documentos aplicáveis">
+              <div className={styles.documentsHeader}>
+                <div className={styles.skeletonField}>
+                  <Skeleton width={170} height={16} />
+                  <Skeleton width={230} height={12} />
+                </div>
+                <Skeleton width={110} height={12} />
+              </div>
+              <div className={styles.skeletonDocuments}>
+                <div className={styles.skeletonField}>
+                  <Skeleton width="55%" height={14} />
+                  <Skeleton width="80%" height={12} />
+                </div>
+                {[0, 1, 2].map(row => <div key={row} className={styles.skeletonRow}>
+                  <Skeleton width={16} height={16} />
+                  <Skeleton width="65%" height={14} />
+                </div>)}
+              </div>
+            </section> : options ? <>
             <section className={styles.documents}>
             <div className={styles.documentsHeader}>
               <div>
@@ -722,6 +799,7 @@ export default function CreateSupplyRequestModal(props: Props) {
               </span>
             </div>
 
+            {totalDocuments === 0 && <p className={styles.documentsDescription}>Nenhum documento disponível para esta solicitação.</p>}
             <div className={styles.documentList}>
               <DocumentGroup
                 title="Habilitação da empresa"
@@ -780,9 +858,10 @@ export default function CreateSupplyRequestModal(props: Props) {
               />
             </div>
             </section>
-            </> : <div role={documentState?.error ? "alert" : "status"} style={{ padding: 16, borderRadius: 10, background: documentState?.error ? "#fff7f7" : "#f9fafb", color: documentState?.error ? "#b91c1c" : "#6b7280", fontSize: 12.5 }}>
-              {documentState?.error ? (documentState.error instanceof Error ? documentState.error.message : "Não foi possível carregar os documentos.") : documentLoading ? "Carregando documentos aplicáveis..." : "Selecione um fornecedor para carregar os documentos exigidos."}
-            </div>}
+            </> : documentState?.error ? <p role="alert" className={styles.optionsError}>
+              {documentState.error instanceof Error ? documentState.error.message : "Não foi possível carregar os documentos."}
+            </p> : null}
+            </div>
 
             {error && (
               <div
@@ -818,13 +897,12 @@ export default function CreateSupplyRequestModal(props: Props) {
         )}
       </div>
       <footer className={styles.footer}>
-        <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>Cancelar</button>
-        <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={saving || (!workSiteId && !fixedWorkSite) || !companyId || !supplierType || !options || documentLoading}>
+        <button type="button" className="btn btn-secondary btn-return" onClick={onClose} disabled={saving}>Cancelar</button>
+        <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={saving || !workSiteId || !companyId || !supplierType || !options || documentLoading}>
           {saving ? "Criando..." : "Criar solicita\u00e7\u00e3o"}
         </button>
       </footer>
       </div>
-    </div>,
-    document.body,
+    </ModalSurface>
   );
 }

@@ -1,3 +1,5 @@
+import Breadcrumb, { WorkSiteBreadcrumbLabel, type BreadcrumbItem } from "../shared/components/Breadcrumb";
+import { documentReturnPath } from "./workSite/documentReturnPath";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import PortalLayout from "./layouts/PortalLayout";
@@ -19,8 +21,12 @@ import NotificacoesPage from "../pages/sistema/Notificacoes";
 import HistoricoPage from "../pages/sistema/Historico";
 import Header from "../shared/components/Header";
 import PageWrapper from "../shared/components/PageWrapper";
+import WorkSiteBoundary from "./workSite/WorkSiteBoundary";
+import SupplierScopeBoundary from "../shared/components/SupplierScopeBoundary";
+import { useWorkSite } from "./workSite/context";
+import { parseContextId } from './workSite/navigation';
 
-type ResolvedRoute = { screen: Screen; companyId?: number; workSiteId?: number } | { screen: null };
+type ResolvedRoute = { screen: Screen; companyId?: number; workSiteId?: number; adminOriginWorkSiteId?: number } | { screen: null };
 
 function resolveRoute(pathname: string): ResolvedRoute {
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
@@ -42,6 +48,10 @@ function resolveRoute(pathname: string): ResolvedRoute {
 
   if (paths[normalizedPath]) return { screen: paths[normalizedPath] };
 
+  const adminDocument = normalizedPath.match(/^\/obras\/(\d+)\/documentos\/analise$/);
+  if (adminDocument && Number.isSafeInteger(Number(adminDocument[1])) && Number(adminDocument[1]) > 0) return { screen: 'document-analysis', adminOriginWorkSiteId: Number(adminDocument[1]) };
+  const adminSupplier = normalizedPath.match(/^\/obras\/(\d+)\/fornecedores\/(\d+)$/);
+  if (adminSupplier && [adminSupplier[1], adminSupplier[2]].every(id => Number.isSafeInteger(Number(id)) && Number(id) > 0)) return { screen: 'supplier-details', adminOriginWorkSiteId: Number(adminSupplier[1]), companyId: Number(adminSupplier[2]) };
   const supplierMatch = normalizedPath.match(/^\/fornecedores\/(\d+)$/);
   if (supplierMatch) {
     const companyId = Number(supplierMatch[1]);
@@ -72,16 +82,26 @@ const screenPaths: Partial<Record<Screen, string>> = {
   history: "/historico",
 };
 
+// These modules have no endpoints in the current Internal API; do not mount their demo data.
+const unavailableIntegrations: Partial<Record<Screen, string>> = {
+  boletim: 'A API atual não disponibiliza consulta ou emissão de boletins de pagamento.',
+  'autorizacao-excepcional': 'A API atual não disponibiliza o fluxo de autorizações excepcionais.',
+  'recebimento-material': 'A API atual não disponibiliza o registro e a consulta de recebimentos de materiais.',
+  notifications: 'A API atual não disponibiliza consulta e atualização de notificações.',
+  history: 'A API atual não disponibiliza consulta ao histórico de ações.',
+};
+
 export default function AppRouter() {
+  const { revision, activeWorkSiteId } = useWorkSite();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const route = resolveRoute(pathname);
   const editSupplierOnOpen = new URLSearchParams(search).get("editar") === "true";
   const queryParams = new URLSearchParams(search);
-  const hasWorkSiteContext = queryParams.has("obraId");
-  const workSiteOrigin = Number(queryParams.get("obraId"));
-  const workSiteOriginId = Number.isSafeInteger(workSiteOrigin) && workSiteOrigin > 0 ? workSiteOrigin : null;
+  const workSiteContext = parseContextId(queryParams, 'obraId');
+  const hasWorkSiteContext = workSiteContext.kind !== 'absent';
+  const workSiteOriginId = workSiteContext.kind === 'valid' ? workSiteContext.id : null;
   const initialDocumentPageValue = Number(queryParams.get("documentPage"));
   const initialDocumentPage = Number.isSafeInteger(initialDocumentPageValue) && initialDocumentPageValue > 0 ? initialDocumentPageValue : 1;
   const initialDocumentOrder = queryParams.get("documentOrder") === "desc" ? "desc" : "asc";
@@ -99,9 +119,9 @@ export default function AppRouter() {
   const hasCompanyContext = queryParams.has("companyId");
   const companyIdValue = Number(queryParams.get("companyId"));
   const documentCompanyId = Number.isSafeInteger(companyIdValue) && companyIdValue > 0 ? companyIdValue : null;
-  const invalidCompanyContext = (hasCompanyContext && documentCompanyId === null) || (hasCompanyContext && hasWorkSiteContext);
-  const returnWorkSiteValue = Number(queryParams.get("returnWorkSiteId"));
-  const returnWorkSiteId = Number.isSafeInteger(returnWorkSiteValue) && returnWorkSiteValue > 0 ? returnWorkSiteValue : null;
+  const invalidCompanyContext = hasCompanyContext && documentCompanyId === null;
+
+
   const supplierSectionValue = queryParams.get("supplierSection");
   const initialSupplierSection: SupplierDetailSection = supplierSectionValue === "documents" || supplierSectionValue === "users" || supplierSectionValue === "workers" ? supplierSectionValue : "requests";
 
@@ -116,6 +136,36 @@ export default function AppRouter() {
   }
 
   const activeScreen = route.screen === "supplier-details" ? "admin-suppliers" : route.screen;
+  const administrativeWorkSiteId = route.screen === null ? undefined : route.adminOriginWorkSiteId;
+  const contextualRoute = route.screen !== null && route.screen !== 'worksites' && route.screen !== 'document-types';
+  const invalidWorkSiteContext = contextualRoute && (workSiteContext.kind === 'invalid' ||
+    (administrativeWorkSiteId !== undefined && workSiteContext.kind === 'valid' && workSiteContext.id !== administrativeWorkSiteId));
+  const effectiveWorkSiteId = invalidWorkSiteContext ? undefined : administrativeWorkSiteId ?? activeWorkSiteId ?? undefined;
+  const operational = !administrativeWorkSiteId && route.screen !== null && route.screen !== "worksites" && route.screen !== "document-types";
+  const operationalHeadings: Partial<Record<Screen, { title: string; subtitle?: string }>> = {
+    'admin-dashboard': { title: 'Dashboard Administrativo', subtitle: 'Pendências e prioridades da operação' },
+    'admin-suppliers': { title: 'Fornecedores', subtitle: 'Gestão dos fornecedores' },
+    'supplier-details': { title: 'Detalhes do Fornecedor' },
+    'document-analysis': { title: hasWorkSiteContext || hasCompanyContext ? 'Análise de Documentos' : 'Análise de Documento', subtitle: hasWorkSiteContext || hasCompanyContext ? 'Documentos relacionados a esta obra' : 'Consultar e analisar documentos enviados' },
+    expirations: { title: 'Vencimentos', subtitle: 'Controle de validade dos documentos' },
+    boletim: { title: 'Boletim de Pagamento', subtitle: 'Renovação periódica | Regra Petrolina (quinzenal)' },
+    'autorizacao-excepcional': { title: 'Autorizações Excepcionais', subtitle: 'Autorização temporária para fornecedores com documentação irregular' },
+    'recebimento-material': { title: 'Recebimento de Material', subtitle: 'Registro de materiais recebidos de fornecedores' },
+    notifications: { title: 'Notificações' }, history: { title: 'Histórico de Ações', subtitle: 'Rastreabilidade completa de todas as atividades do sistema' },
+  };
+  const supplierCatalogId = administrativeWorkSiteId ?? workSiteOriginId ?? undefined;
+  const supplierParents: BreadcrumbItem[] = supplierCatalogId
+    ? [{ label: 'Obras', to: '/obras' }, { label: <WorkSiteBreadcrumbLabel id={supplierCatalogId} />, to: '/obras/' + supplierCatalogId }]
+    : [{ label: 'Fornecedores', to: '/fornecedores' }];
+  const documentReturnTo = documentReturnPath({ workSiteId: administrativeWorkSiteId, companyId: documentCompanyId ?? undefined,
+    invalidCompany: invalidCompanyContext, search: queryParams.get('returnSearch') ?? '', page: returnPage,
+    sort: returnSort, order: returnOrder, section: queryParams.get('returnSection'), origin: queryParams.get('returnTo') });
+  const documentParents: BreadcrumbItem[] = administrativeWorkSiteId
+    ? [{ label: 'Obras', to: '/obras' }, { label: <WorkSiteBreadcrumbLabel id={administrativeWorkSiteId} />, to: documentCompanyId ? '/obras/' + administrativeWorkSiteId : documentReturnTo }]
+    : documentCompanyId && !invalidCompanyContext ? [{ label: 'Fornecedores', to: '/fornecedores' }] : [];
+  if (documentCompanyId && !invalidCompanyContext) documentParents.push({ label: 'Fornecedor #' + documentCompanyId, to: documentReturnTo });
+  if (!documentParents.length) documentParents.push({ label: documentReturnTo === '/vencimentos' ? 'Vencimentos' : documentReturnTo === '/dashboard' ? 'Dashboard' : 'Análise de Documentos', to: documentReturnTo });
+  const heading = route.screen ? operationalHeadings[route.screen] : undefined;
 
   return (
     <PortalLayout
@@ -126,6 +176,14 @@ export default function AppRouter() {
       onOpenNav={() => setNavOpen(true)}
       onCloseNav={() => setNavOpen(false)}
     >
+      {invalidWorkSiteContext ? <>
+        <Header title="Contexto de obra inválido" />
+        <PageWrapper><Breadcrumb items={[{ label: administrativeWorkSiteId ? <WorkSiteBreadcrumbLabel id={administrativeWorkSiteId} /> : route.screen === 'supplier-details' ? 'Fornecedores' : 'Dashboard', to: administrativeWorkSiteId ? '/obras/' + administrativeWorkSiteId : route.screen === 'supplier-details' ? '/fornecedores' : '/dashboard' }, { label: 'Contexto inválido' }]} /><section className="card" role="alert"><h2>Verifique a obra informada na URL</h2>
+          <p>O parâmetro de obra é inválido ou não corresponde à rota administrativa. Nenhum recurso foi carregado nesse contexto.</p>
+
+        </section></PageWrapper>
+      </> : <WorkSiteBoundary key={administrativeWorkSiteId ? `catalog:${pathname}` : operational ? `operational:${revision}:${route.screen === 'supplier-details' ? route.companyId : ''}` : 'global'} operational={operational}
+        integrationReady={['admin-dashboard', 'admin-suppliers', 'supplier-details', 'document-analysis', 'expirations'].includes(route.screen ?? '')} integrationMessage={route.screen ? unavailableIntegrations[route.screen] : undefined} title={heading?.title ?? 'Portal Interno'} subtitle={heading?.subtitle} requiredWorkSiteId={operational ? workSiteOriginId ?? undefined : undefined}>
       {route.screen === null ? (
         <>
           <Header title="Página não encontrada" />
@@ -137,49 +195,28 @@ export default function AppRouter() {
           </PageWrapper>
         </>
       ) : route.screen === "worksites" ? route.workSiteId
-        ? <ObraDetalhePage key={route.workSiteId} workSiteId={route.workSiteId} onBack={() => navigate("/obras")} onOpenSupplier={companyId => navigate(`/fornecedores/${companyId}?obraId=${route.workSiteId}`)} initialDocumentSearch={queryParams.get("documentSearch") ?? ""} initialDocumentPage={initialDocumentPage} initialDocumentOrder={initialDocumentOrder} initialDocumentSort={initialDocumentSort} onAnalyzeDocument={(documentId, documentSearch, documentPage, documentSort, documentOrder) => {
+        ? <ObraDetalhePage key={route.workSiteId} workSiteId={route.workSiteId} onBack={() => navigate("/obras")} onOpenSupplier={companyId => navigate(`/obras/${route.workSiteId}/fornecedores/${companyId}`)} initialDocumentSearch={queryParams.get("documentSearch") ?? ""} initialDocumentPage={initialDocumentPage} initialDocumentOrder={initialDocumentOrder} initialDocumentSort={initialDocumentSort} onAnalyzeDocument={(documentId, documentSearch, documentPage, documentSort, documentOrder) => {
           const params = new URLSearchParams({ obraId: String(route.workSiteId), documentId: String(documentId), returnSearch: documentSearch, returnPage: String(documentPage), returnSort: documentSort, returnOrder: documentOrder });
-          navigate(`/documentos/analise?${params.toString()}`);
+          navigate(`/obras/${route.workSiteId}/documentos/analise?${params.toString()}`);
         }} />
         : <ObrasPage onSelectWorkSite={id => navigate(`/obras/${id}`)} />
         : route.screen === "document-types" ? <TiposDocumentosPage />
-        : route.screen === "admin-dashboard" ? <InicioPage onNav={handleNav} onSelectCompany={companyId => navigate(`/fornecedores/${companyId}`)} onAnalyzeDocument={documentId => navigate(`/documentos/analise?documentId=${documentId}`)} />
-        : route.screen === "admin-suppliers" ? <EmpresasPage onSelectCompany={id => navigate(`/fornecedores/${id}`)} onEditCompany={id => navigate(`/fornecedores/${id}?editar=true`)} />
-          : route.screen === "supplier-details" ? <EmpresaDetalhePage onNav={screen => { if (screen === "admin-suppliers" && workSiteOriginId) navigate(`/obras/${workSiteOriginId}`); else handleNav(screen); }} companyId={route.companyId!} editOnOpen={editSupplierOnOpen} initialDocumentSearch={queryParams.get("documentSearch") ?? ""} initialDocumentPage={initialDocumentPage} initialDocumentOrder={initialDocumentOrder} initialDocumentSort={initialDocumentSort} initialSection={initialSupplierSection} onAnalyzeDocument={(documentId, documentSearch, documentPage, documentSort, documentOrder) => {
+        : route.screen === "admin-dashboard" ? <InicioPage onNav={handleNav} onSelectCompany={companyId => navigate(`/fornecedores/${companyId}`)} onAnalyzeDocument={documentId => navigate(`/documentos/analise?documentId=${documentId}&returnTo=dashboard`)} />
+        : route.screen === "admin-suppliers" ? <EmpresasPage />
+          : route.screen === "supplier-details" ? <SupplierScopeBoundary workSiteId={effectiveWorkSiteId!} companyId={route.companyId!}><EmpresaDetalhePage breadcrumbParents={supplierParents} workSiteId={effectiveWorkSiteId!} onNav={screen => { if (screen === "admin-suppliers" && (administrativeWorkSiteId || workSiteOriginId)) navigate(`/obras/${administrativeWorkSiteId ?? workSiteOriginId}`); else handleNav(screen); }} companyId={route.companyId!} editOnOpen={editSupplierOnOpen} initialDocumentSearch={queryParams.get("documentSearch") ?? ""} initialDocumentPage={initialDocumentPage} initialDocumentOrder={initialDocumentOrder} initialDocumentSort={initialDocumentSort} initialSection={initialSupplierSection} onAnalyzeDocument={(documentId, documentSearch, documentPage, documentSort, documentOrder) => {
             const params = new URLSearchParams({ companyId: String(route.companyId), documentId: String(documentId), returnSearch: documentSearch, returnPage: String(documentPage), returnSort: documentSort, returnOrder: documentOrder, returnSection: "documents" });
-            if (workSiteOriginId) params.set("returnWorkSiteId", String(workSiteOriginId));
-            navigate(`/documentos/analise?${params.toString()}`);
-          }} onEditClose={() => navigate(`/fornecedores/${route.companyId}${workSiteOriginId ? `?obraId=${workSiteOriginId}` : ""}`, { replace: true })} />
-            : route.screen === "document-analysis" ? <AvaliarDocumentoPage onNav={handleNav} workSiteId={hasWorkSiteContext && workSiteOriginId ? workSiteOriginId : undefined} companyId={hasCompanyContext && documentCompanyId ? documentCompanyId : undefined} invalidWorkSiteId={hasWorkSiteContext && workSiteOriginId === null} invalidCompanyId={invalidCompanyContext || (hasDocumentContext && !hasWorkSiteContext && !hasCompanyContext && requestedDocumentId === undefined)} invalidDocumentId={invalidDocumentId} requestedDocumentId={requestedDocumentId} onBackToContext={() => {
-              const previousSearch = queryParams.get("returnSearch") ?? "";
-              const params = new URLSearchParams();
-              if (previousSearch) params.set("documentSearch", previousSearch);
-              params.set("documentPage", String(returnPage));
-              params.set("documentOrder", returnOrder);
-              params.set("documentSort", returnSort);
-              if (documentCompanyId && !invalidCompanyContext) {
-                if (returnWorkSiteId) params.set("obraId", String(returnWorkSiteId));
-                params.set("supplierSection", queryParams.get("returnSection") === "people" || queryParams.get("returnSection") === "requests" ? queryParams.get("returnSection")! : "documents");
-                navigate(`/fornecedores/${documentCompanyId}?${params.toString()}`);
-                return;
-              }
-              if (invalidCompanyContext) { navigate("/fornecedores"); return; }
-              if (!workSiteOriginId) { navigate("/obras"); return; }
-              params.delete("documentSearch");
-              params.delete("documentPage");
-              if (previousSearch) params.set("documentSearch", previousSearch);
-              params.set("documentPage", String(returnPage));
-              params.set("documentOrder", returnOrder);
-              params.set("documentSort", returnSort);
-              navigate(`/obras/${workSiteOriginId}?${params.toString()}`);
-            }} />
-              : route.screen === "expirations" ? <VencimentosPage />
+            if (administrativeWorkSiteId) params.set("returnWorkSiteId", String(administrativeWorkSiteId));
+            navigate(`${administrativeWorkSiteId ? `/obras/${administrativeWorkSiteId}` : ""}/documentos/analise?${params.toString()}`);
+          }} onEditClose={() => navigate(`${administrativeWorkSiteId ? `/obras/${administrativeWorkSiteId}` : ""}/fornecedores/${route.companyId}`, { replace: true })} /></SupplierScopeBoundary>
+            : route.screen === "document-analysis" ? <AvaliarDocumentoPage onNav={handleNav} workSiteId={effectiveWorkSiteId} companyId={hasCompanyContext && documentCompanyId ? documentCompanyId : undefined} invalidWorkSiteId={hasWorkSiteContext && workSiteOriginId === null} invalidCompanyId={invalidCompanyContext || (hasDocumentContext && !hasWorkSiteContext && !hasCompanyContext && requestedDocumentId === undefined)} invalidDocumentId={invalidDocumentId} requestedDocumentId={requestedDocumentId} breadcrumbParents={documentParents} />
+              : route.screen === "expirations" ? <VencimentosPage onAnalyze={id => navigate(`/documentos/analise?documentId=${id}&returnTo=vencimentos`)} />
                 : route.screen === "boletim" ? <BoletimPage />
                   : route.screen === "autorizacao-excepcional" ? <AutorizacaoExcepcionalPage />
                     : route.screen === "recebimento-material" ? <RecebimentoMaterialPage />
                       : route.screen === "notifications" ? <NotificacoesPage />
                         : route.screen === "history" ? <HistoricoPage />
                           : null}
+      </WorkSiteBoundary>}
     </PortalLayout>
   );
 }

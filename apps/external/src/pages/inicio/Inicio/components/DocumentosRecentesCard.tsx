@@ -34,7 +34,7 @@ export default function DocumentosRecentesCard({
   onViewAll,
 }: Props) {
   return (
-    <div className="card">
+    <div className="card table-card">
       <div
         style={{
           display: "flex",

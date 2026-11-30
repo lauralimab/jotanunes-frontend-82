@@ -127,6 +127,54 @@ function PortalRouteLayout({
   );
 }
 
+function ContextualDocumentUploadRoute() {
+  const navigate =
+    useNavigate();
+
+  const location =
+    useLocation();
+
+  const params =
+    new URLSearchParams(
+      location.search,
+    );
+
+  const source =
+    params.get(
+      "source",
+    );
+
+  const documentTypeId =
+    params.get(
+      "documentTypeId",
+    );
+
+  if (
+    source !==
+    "pendencies" ||
+    !documentTypeId
+  ) {
+    return (
+      <Navigate
+        to={
+          ROUTES.pendencies
+        }
+        replace
+      />
+    );
+  }
+
+  return (
+    <EnviarDocumentoPage
+      onCancel={() =>
+        navigate(
+          ROUTES.pendencies,
+        )
+      }
+    />
+  );
+}
+
 export default function AppRouter({
   auth,
   onLogin,
@@ -134,54 +182,6 @@ export default function AppRouter({
 }: AppRouterProps) {
   const navigate =
     useNavigate();
-
-  function ContextualDocumentUploadRoute() {
-    const navigate =
-      useNavigate();
-
-    const location =
-      useLocation();
-
-    const params =
-      new URLSearchParams(
-        location.search,
-      );
-
-    const source =
-      params.get(
-        "source",
-      );
-
-    const documentTypeId =
-      params.get(
-        "documentTypeId",
-      );
-
-    if (
-      source !==
-      "pendencies" ||
-      !documentTypeId
-    ) {
-      return (
-        <Navigate
-          to={
-            ROUTES.pendencies
-          }
-          replace
-        />
-      );
-    }
-
-    return (
-      <EnviarDocumentoPage
-        onCancel={() =>
-          navigate(
-            ROUTES.pendencies,
-          )
-        }
-      />
-    );
-  }
 
   function navigateByDestination(
     destination:

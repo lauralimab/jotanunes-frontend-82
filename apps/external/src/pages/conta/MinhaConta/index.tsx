@@ -235,14 +235,9 @@ export default function MinhaContaPage() {
       <PageWrapper>
 
         <div
+          className="card"
 
           style={{
-
-            background: "#fff",
-
-            borderRadius: 14,
-
-            border: "1px solid #e5e7eb",
 
             padding: "24px 28px",
 

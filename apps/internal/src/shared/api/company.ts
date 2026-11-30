@@ -1,6 +1,5 @@
 import type {
   Company,
-  CompanyChangeSupplierTypeRequest,
   CompanyCreateRequest,
   CompanyListFilters,
   CompanyPage,
@@ -11,6 +10,10 @@ import type {
 } from '../types/company'
 
 import { jsonRequest, requestApi } from './client'
+import { getAllWorkSiteSupplyRequests, isNonCancelledSupplyRequest } from './supplyRequest'
+import { assertPositiveId, mapRelationships } from './queryIntegrity'
+import ApiError from './ApiError'
+import type { WorkSiteSupplierLink, WorkSiteCompany } from '../types/workSiteRelationships'
 
 function requestCompany<T>(path: string, fallback: string, options?: RequestInit): Promise<T> {
   return requestApi<T>(`/api/company${path}`, fallback, options, options?.method !== 'DELETE')
@@ -36,12 +39,49 @@ export function getCompanies(
   )
 }
 
-export function getCompany(id: number): Promise<Company> {
-  return requestCompany<Company>(
+export function assertCompanyIdentity(company: Company | null | undefined, requestedId: number): Company {
+  assertPositiveId(requestedId, 'fornecedor')
+  if (!company || company.id !== requestedId) throw new ApiError('invalid-response', 'Resposta inconsistente: o cadastro retornado não corresponde ao fornecedor solicitado.')
+  return company
+}
+
+export async function getCompany(id: number, signal?: AbortSignal): Promise<Company> {
+  assertPositiveId(id, 'fornecedor')
+  signal?.throwIfAborted()
+  const company = await requestCompany<Company>(
     `/${id}`,
     'Não foi possível consultar a empresa.',
-    { method: 'GET' },
+    { method: 'GET', signal },
   )
+  signal?.throwIfAborted()
+  return assertCompanyIdentity(company, id)
+}
+
+/** Complete verified links, not a server-paginated list of unique companies (RN18). */
+export async function resolveWorkSiteSupplierLinks(workSiteId: number, signal?: AbortSignal): Promise<WorkSiteSupplierLink[]> {
+  const requests = await getAllWorkSiteSupplyRequests(workSiteId, {}, signal)
+  const links = new Map<number, WorkSiteSupplierLink>()
+  for (const request of requests) {
+    signal?.throwIfAborted()
+    if (!isNonCancelledSupplyRequest(request)) continue
+    const link = links.get(request.companyId) ?? { companyId: request.companyId, requests: [] }
+    link.requests.push(request)
+    links.set(request.companyId, link)
+  }
+  return [...links.values()]
+}
+
+export async function getWorkSiteSupplierIds(workSiteId: number, signal?: AbortSignal): Promise<number[]> {
+  return (await resolveWorkSiteSupplierLinks(workSiteId, signal)).map(link => link.companyId)
+}
+
+export async function getWorkSiteCompanies(workSiteId: number, signal?: AbortSignal): Promise<WorkSiteCompany[]> {
+  const links = await resolveWorkSiteSupplierLinks(workSiteId, signal)
+  return mapRelationships(links, async link => {
+    const company = await getCompany(link.companyId, signal)
+    if (!company || company.id !== link.companyId) throw new ApiError('invalid-response', 'Cadastro de fornecedor incompatível com o vínculo solicitado.')
+    return { company, requests: link.requests }
+  }, signal)
 }
 
 export function createCompany(data: CompanyCreateRequest): Promise<Company> {
@@ -52,26 +92,17 @@ export function createCompany(data: CompanyCreateRequest): Promise<Company> {
   )
 }
 
-export function updateCompany(
+export async function updateCompany(
   id: number,
   data: CompanyUpdateRequest,
 ): Promise<Company> {
-  return requestCompany<Company>(
+  assertPositiveId(id, 'fornecedor')
+  const company = await requestCompany<Company>(
     `/${id}`,
     'Não foi possível atualizar a empresa.',
     jsonRequest('PUT', data),
   )
-}
-
-export function changeCompanySupplierType(
-  id: number,
-  data: CompanyChangeSupplierTypeRequest,
-): Promise<Company> {
-  return requestCompany<Company>(
-    `/${id}/supplier-type`,
-    'Não foi possível alterar o tipo de fornecedor.',
-    jsonRequest('PUT', data),
-  )
+  return assertCompanyIdentity(company, id)
 }
 
 export function deleteCompany(id: number): Promise<void> {

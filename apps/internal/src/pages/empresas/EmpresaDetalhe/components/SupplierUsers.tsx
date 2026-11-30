@@ -74,7 +74,7 @@ export default function SupplierUsers({ companyId, embedded = false, onTotalChan
       <section className={embedded ? styles.embedded : `card table-card ${styles.card}`} aria-labelledby="supplier-users-title">
         <header className={styles.header} style={embedded ? undefined : { padding: "0 0.8rem 1.25rem" }}>
           <div><h3 id="supplier-users-title">Usuários</h3><p>Usuários com acesso ao Portal do Fornecedor.</p></div>
-          <button type="button" className="btn btn-primary btn-sm" disabled={Boolean(result.error)} onClick={() => setAction({ type: "create" })}><Icon name="plus" size={15} />Novo usuário</button>
+          <button type="button" className="btn btn-secondary btn-sm btn-md" disabled={Boolean(result.error)} onClick={() => setAction({ type: "create" })}><Icon name="plus" size={15} />Novo usuário</button>
         </header>
         {result.error ? <ErrorState error={result.cause} compact /> : <div className={styles.tableWrapper}>
           <table className="table-base">

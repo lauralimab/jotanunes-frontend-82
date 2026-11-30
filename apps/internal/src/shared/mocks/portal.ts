@@ -8,18 +8,6 @@ export const MOCK_SUPPLIERS = [
   { id: 5, name: "Facilities Total ME",       cnpj: "77.654.321/0001-55", status: "apt"     as SupplierStatus, pendingDocs: 0, lastUpdate: "11/09/2026", contact: "pedro@facilities.com",   unidade: "Belo Horizonte" },
 ];
 
-export const MOCK_DOCUMENTS = [
-  { id: 1, name: "Certidão Negativa Federal",              person: "Construtora BH Ltda",     type: "company",   status: "approved"    as DocStatus, validity: "15/12/2026", uploadedAt: "05/09/2026" },
-  { id: 2, name: "CNDT — Certidão de Débitos Trabalhistas",person: "Construtora BH Ltda",     type: "company",   status: "approved"    as DocStatus, validity: "20/12/2026", uploadedAt: "05/09/2026" },
-  { id: 3, name: "Certidão Negativa FGTS",                 person: "Serviços e Logística SA", type: "company",   status: "pending"     as DocStatus, validity: "10/10/2026", uploadedAt: "08/09/2026" },
-  { id: 4, name: "Contrato Social",                        person: "Serviços e Logística SA", type: "company",   status: "waiting"     as DocStatus, validity: "—",          uploadedAt: "—" },
-  { id: 5, name: "ASO — Atestado de Saúde Ocupacional",    person: "Carlos Souza",            type: "employee",  status: "expired"     as DocStatus, validity: "01/08/2026", uploadedAt: "05/03/2026" },
-  { id: 6, name: "NR-35 — Trabalho em Altura",             person: "Ana Lima",                type: "employee",  status: "approved"    as DocStatus, validity: "30/11/2026", uploadedAt: "01/09/2026" },
-  { id: 7, name: "Certidão Estadual",                      person: "TechClean Terceirizados", type: "company",   status: "rejected"    as DocStatus, validity: "—",          uploadedAt: "03/09/2026" },
-  { id: 8, name: "Insalubridade / Periculosidade",         person: "João Ferreira",           type: "employee",  status: "correction"  as DocStatus, validity: "15/10/2026", uploadedAt: "09/09/2026" },
-  { id: 9, name: "Certidão Negativa Municipal",            person: "Vigilância Suprema Eireli",type:"company",   status: "pending"     as DocStatus, validity: "20/10/2026", uploadedAt: "08/09/2026" },
-];
-
 export const MOCK_NOTIFICATIONS = [
   { id: 1, type: "success", msg: "Documento 'Certidão Negativa Federal' aprovado para Construtora BH Ltda", time: "Há 2 horas",  read: false },
   { id: 2, type: "warning", msg: "Documento 'ASO' de Carlos Souza vence em 7 dias", time: "Há 5 horas", read: false },

@@ -1,12 +1,16 @@
+import { useConfirmation } from '../../../../shared/components/confirmationContext';
+import { useFormOperation } from "../../../../app/workSite/useOperation";
 import {
   useEffect,
+  useId,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
 import {
   getSupplyRequestDocumentOptionsById,
-  updateSupplyRequestDocuments,
+  updateWorkSiteRequestDocuments,
 } from "../../../../shared/api/supplyRequest";
 
 import type {
@@ -15,9 +19,10 @@ import type {
   SupplyRequest,
 } from "../../../../shared/types/supplyRequest";
 
-import {
-  createPortal,
-} from "react-dom";
+import ModalSurface from "../../../../shared/components/ModalSurface";
+import Icon from "../../../../shared/components/Icon";
+import Skeleton from "../../../../shared/components/Skeleton";
+import styles from "./SupplyRequestDocumentsModal.module.css";
 
 type Props = {
   request: SupplyRequest;
@@ -26,6 +31,7 @@ type Props = {
 };
 
 type SectionProps = {
+  disabled: boolean;
   title: string;
   description: string;
   items: DocumentOption[];
@@ -36,6 +42,7 @@ type SectionProps = {
 };
 
 function DocumentSection({
+  disabled,
   title,
   description,
   items,
@@ -109,6 +116,7 @@ function DocumentSection({
             >
               <input
                 type="checkbox"
+                disabled={disabled}
                 checked={checked}
                 onChange={() =>
                   onToggle(
@@ -246,7 +254,7 @@ function DocumentSection({
 
 export default function SupplyRequestDocumentsModal({
   request,
-  onClose,
+  onClose: closeModal,
   onSaved,
 }: Props) {
   const [options, setOptions] =
@@ -270,14 +278,24 @@ export default function SupplyRequestDocumentsModal({
   const [error, setError] =
     useState("");
 
+  const confirm = useConfirmation();
+  const [dirty, setDirty] = useState(false);
+  const { run: runOperation, finish } = useFormOperation(dirty);
+  const submitting = useRef(false);
+  const titleId = useId();
+  const onClose = async () => {
+    if (saving || submitting.current || (dirty && !(await confirm("Descartar alterações dos documentos exigidos?")))) return;
+    if (submitting.current || !finish()) return;
+    setDirty(false);
+    closeModal();
+  };
+
   useEffect(() => {
     let active = true;
-
-    setLoading(true);
-    setError("");
+    const controller = new AbortController();
 
     getSupplyRequestDocumentOptionsById(
-      request.id,
+      request.id, controller.signal,
     )
       .then((result) => {
         if (!active) {
@@ -326,6 +344,7 @@ export default function SupplyRequestDocumentsModal({
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [request.id]);
 
@@ -353,6 +372,8 @@ export default function SupplyRequestDocumentsModal({
   function toggleDocument(
     documentTypeId: number,
   ) {
+    if (saving || submitting.current) return;
+    setDirty(true);
     setSelectedIds(
       (current) => {
         const next =
@@ -376,22 +397,18 @@ export default function SupplyRequestDocumentsModal({
   }
 
   async function handleSave() {
+    if (submitting.current || saving || !options || request.status === 3 || request.status === 4) return;
+    submitting.current = true;
     setSaving(true);
     setError("");
 
     try {
-      await updateSupplyRequestDocuments(
-        request.id,
-        {
-          documentTypeIds:
-            Array.from(
-              selectedIds,
-            ),
-        },
-      );
+      await runOperation(() => updateWorkSiteRequestDocuments(request.workSiteId, request.companyId, request.id, [...selectedIds]));
 
+      finish();
+      setDirty(false);
       onSaved();
-      onClose();
+      closeModal();
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -399,38 +416,23 @@ export default function SupplyRequestDocumentsModal({
           : "Não foi possível salvar os documentos.",
       );
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
 
-  return createPortal(
-    <div
-      className="modal-overlay"
-      onClick={onClose}
-    >
+  return (
+    <ModalSurface labelledBy={titleId} busy={saving} onClose={onClose}>
       <div
-        className="modal-box"
+        className={`modal-box ${styles.dialog}`}
         onClick={(event) =>
           event.stopPropagation()
         }
-        style={{
-          maxWidth: 820,
-          width: "calc(100% - 32px)",
-          maxHeight: "90vh",
-          overflowY: "auto",
-        }}
       >
-        <div
-          style={{
-            display: "flex",
-            justifyContent:
-              "space-between",
-            gap: 16,
-            marginBottom: 20,
-          }}
-        >
+        <div className={styles.header}>
           <div>
             <h3
+              id={titleId}
               style={{
                 margin: 0,
                 fontSize: 18,
@@ -455,22 +457,32 @@ export default function SupplyRequestDocumentsModal({
 
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-ghost btn-icon btn-return"
+            aria-label="Fechar modal"
             onClick={onClose}
+            disabled={saving}
           >
-            Fechar
+            <Icon name="x" size={18} />
           </button>
         </div>
 
+        <div className={styles.body} aria-busy={loading}>
         {loading ? (
-          <div
-            style={{
-              padding: 40,
-              textAlign: "center",
-              color: "#6b7280",
-            }}
-          >
-            Carregando documentos...
+          <div role="status" aria-label="Carregando documentos exigidos" className={styles.skeleton}>
+            <Skeleton width="100%" height={46} borderRadius={10} />
+            {[0, 1].map(section => <div key={section} className={styles.skeletonSection}>
+              <div className={styles.skeletonHeading}>
+                <Skeleton width="55%" height={16} />
+                <Skeleton width="80%" height={12} />
+              </div>
+              {[0, 1, 2].map(row => <div key={row} className={styles.skeletonRow}>
+                <Skeleton width={16} height={16} />
+                <div className={styles.skeletonText}>
+                  <Skeleton width="70%" height={14} />
+                  <Skeleton width="35%" height={11} />
+                </div>
+              </div>)}
+            </div>)}
           </div>
         ) : error && !options ? (
           <div
@@ -517,13 +529,10 @@ export default function SupplyRequestDocumentsModal({
               </span>
             </div>
 
-            <div
-              style={{
-                display: "grid",
-                gap: 14,
-              }}
-            >
+            {totalAvailable === 0 && <p className={styles.empty}>Nenhum documento disponível para esta solicitação.</p>}
+            <div className={styles.sections}>
               <DocumentSection
+                disabled={saving}
                 title="Habilitação da empresa"
                 description="Documentos de cadastro inicial da empresa."
                 items={
@@ -538,6 +547,7 @@ export default function SupplyRequestDocumentsModal({
               />
 
               <DocumentSection
+                disabled={saving}
                 title="Documentos recorrentes da empresa"
                 description="Documentos exigidos periodicamente para esta solicitação."
                 items={
@@ -552,6 +562,7 @@ export default function SupplyRequestDocumentsModal({
               />
 
               <DocumentSection
+                disabled={saving}
                 title="Habilitação dos trabalhadores"
                 description="Documentos iniciais exigidos dos trabalhadores vinculados."
                 items={
@@ -566,6 +577,7 @@ export default function SupplyRequestDocumentsModal({
               />
 
               <DocumentSection
+                disabled={saving}
                 title="Documentos recorrentes dos trabalhadores"
                 description="Documentos periódicos exigidos dos trabalhadores."
                 items={
@@ -593,18 +605,14 @@ export default function SupplyRequestDocumentsModal({
               </div>
             )}
 
-            <div
-              style={{
-                display: "flex",
-                justifyContent:
-                  "flex-end",
-                gap: 10,
-                marginTop: 20,
-              }}
-            >
+          </>
+        ) : null}
+        </div>
+
+        {!loading && options && <div className={styles.footer}>
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="btn btn-secondary btn-return"
                 onClick={onClose}
                 disabled={saving}
               >
@@ -621,11 +629,8 @@ export default function SupplyRequestDocumentsModal({
                   ? "Salvando..."
                   : "Salvar documentos"}
               </button>
-            </div>
-          </>
-        ) : null}
+            </div>}
       </div>
-    </div>,
-    document.body,
+    </ModalSurface>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { getWorkers } from "../../../../shared/api/worker";
+import { getWorkSiteWorkers } from "../../../../shared/api/worker";
 import type { Worker, WorkerPage } from "../../../../shared/types/worker";
 import Icon from "../../../../shared/components/Icon";
 import Skeleton from "../../../../shared/components/Skeleton";
@@ -15,8 +15,8 @@ import TablePagination from "../../../../shared/components/TablePagination";
 
 const PAGE_SIZE = 5;
 type SearchFilters = { search: string; status: "all" | "active" | "inactive" };
-type Filters = SearchFilters & { pageNumber: number };
-type TableResult = { companyId: number; filters: Filters; page: WorkerPage | null; error?: unknown };
+type Filters = SearchFilters & { pageNumber: number; history?: boolean };
+type TableResult = { workSiteId: number; companyId: number; filters: Filters; page: WorkerPage | null; error?: unknown };
 
 function WorkersTable({ loading, workers = [], onSelect }: { loading: boolean; workers?: Worker[]; onSelect?: (id: number) => void }) {
   return <div className={styles.tableWrapper} aria-busy={loading}>
@@ -56,7 +56,7 @@ export function SupplierWorkersSkeleton({ embedded = false }: { embedded?: boole
   </section>;
 }
 
-export default function SupplierWorkers({ companyId, embedded = false, onTotalChange }: { companyId: number; embedded?: boolean; onTotalChange?: (total: number | null) => void }) {
+export default function SupplierWorkers({ companyId, workSiteId, embedded = false, onTotalChange }: { companyId: number; workSiteId?: number; embedded?: boolean; onTotalChange?: (total: number | null) => void }) {
   const id = useId();
   const [draftFilters, setDraftFilters] = useState<SearchFilters>({ search: "", status: "all" });
   const [filters, setFilters] = useState<Filters>({ ...draftFilters, pageNumber: 1 });
@@ -67,26 +67,27 @@ export default function SupplierWorkers({ companyId, embedded = false, onTotalCh
     const controller = new AbortController();
     const search = filters.search.trim();
     const isCpf = /^[\d.\s-]+$/.test(search);
-    getWorkers({
-      companyId,
-      pageNumber: filters.pageNumber,
-      pageSize: PAGE_SIZE,
-      name: search && !isCpf ? search : undefined,
-      cpf: search && isCpf ? search.replace(/\D/g, "") : undefined,
-      active: filters.status === "all" ? undefined : filters.status === "active",
-    }, controller.signal).then(page => {
-      if (!controller.signal.aborted) setResult({ companyId, filters, page });
-    }).catch(error => { if (!controller.signal.aborted) setResult({ companyId, filters, page: null, error }); });
+    async function load() {
+      if (!workSiteId) throw new Error('Selecione uma obra válida para consultar alocações.');
+      const links = await getWorkSiteWorkers(workSiteId, { companyId, includeReleased: filters.history ?? false }, controller.signal);
+      const workers = links.filter(link => !filters.history || link.allocations.some(item => item.allocation.releasedAt !== null)).map(link => link.worker)
+        .filter(worker => (!search || (isCpf ? worker.cpf.replace(/\D/g, '').includes(search.replace(/\D/g, '')) : worker.name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))) &&
+          (filters.status === 'all' || worker.active === (filters.status === 'active')));
+      return { items: workers.slice((filters.pageNumber - 1) * PAGE_SIZE, filters.pageNumber * PAGE_SIZE), currentPage: filters.pageNumber, totalPages: Math.ceil(workers.length / PAGE_SIZE), totalCount: workers.length, pageSize: PAGE_SIZE };
+    }
+    load().then(page => {
+      if (!controller.signal.aborted) setResult({ workSiteId: workSiteId ?? 0, companyId, filters, page });
+    }).catch(error => { if (!controller.signal.aborted) setResult({ workSiteId: workSiteId ?? 0, companyId, filters, page: null, error }); });
     return () => controller.abort();
-  }, [companyId, filters]);
+  }, [companyId, workSiteId, filters]);
 
   useEffect(() => {
-    if (result?.companyId === companyId && !result.filters.search && result.filters.status === "all") {
+    if (result?.companyId === companyId && result.workSiteId === workSiteId && result.filters === filters && !result.filters.history && !result.filters.search && result.filters.status === "all") {
       onTotalChange?.(result.page?.totalCount ?? null);
     }
-  }, [result, companyId, onTotalChange]);
+  }, [result, companyId, workSiteId, filters, onTotalChange]);
 
-  const loading = !result || result.companyId !== companyId || result.filters !== filters;
+  const loading = !result || result.companyId !== companyId || result.workSiteId !== workSiteId || result.filters !== filters;
   if (!result || result.companyId !== companyId) return <SupplierWorkersSkeleton embedded={embedded} />;
 
   const page = !loading ? result.page : null;
@@ -98,12 +99,14 @@ export default function SupplierWorkers({ companyId, embedded = false, onTotalCh
     if (loading) return;
     const search = draftFilters.search.trim();
     if (!failed && search === filters.search && draftFilters.status === filters.status && filters.pageNumber === 1) return;
-    setFilters({ search, status: draftFilters.status, pageNumber: 1 });
+    setFilters({ search, status: draftFilters.status, pageNumber: 1, history: filters.history });
   }
 
   return <>
     <section className={embedded ? styles.embedded : `card table-card ${styles.card}`} aria-labelledby={`${id}-title`}>
-      <header className={styles.header}><h3 id={`${id}-title`}>Funcionários</h3><p>Funcionários vinculados a este fornecedor.</p></header>
+      <header className={`${styles.header} ${styles.historyHeader}`}><div><h3 id={`${id}-title`}>Funcionários</h3><p>{filters.history ? 'Histórico de alocações encerradas nesta obra.' : 'Trabalhadores atualmente alocados nesta obra. A situação cadastral é independente da alocação.'}</p></div>
+        <button type="button" className={filters.history ? "btn btn-secondary btn-sm btn-md btn-return" : "btn btn-secondary btn-sm btn-md"} onClick={() => { setSelectedWorkerId(null); setFilters(current => ({ ...current, pageNumber: 1, history: !current.history })); }}>{filters.history ? 'Ver alocações atuais' : 'Ver alocações encerradas'}</button>
+      </header>
       <form className={styles.filters} onSubmit={event => { event.preventDefault(); applyFilters(); }}>
         <div className={styles.searchField}>
           <label className={styles.label} htmlFor={`${id}-search`}>Buscar funcionário</label>
@@ -114,8 +117,8 @@ export default function SupplierWorkers({ companyId, embedded = false, onTotalCh
           </div>
         </div>
         <div className={styles.statusField}>
-          <span className={styles.label}>Status do funcionário</span>
-          <Select label="Filtrar por status do funcionário" value={draftFilters.status} options={[{ value: "all", label: "Todos" }, { value: "active", label: "Ativos" }, { value: "inactive", label: "Inativos" }]}
+          <span className={styles.label}>Situação cadastral</span>
+          <Select label="Filtrar por situação cadastral" value={draftFilters.status} options={[{ value: "all", label: "Todos" }, { value: "active", label: "Ativos" }, { value: "inactive", label: "Inativos" }]}
             onChange={value => setDraftFilters(current => ({ ...current, status: value as SearchFilters["status"] }))} />
         </div>
         <button type="submit" className={`btn btn-primary ${styles.searchButton}`} disabled={loading}><Icon name="search" size={15} />Buscar</button>

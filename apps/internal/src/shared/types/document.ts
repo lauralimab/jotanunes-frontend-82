@@ -19,6 +19,8 @@ export interface Document {
   referencePeriodStart: string | null;
   referencePeriodEnd: string | null;
   expirationDate: string | null;
+  expirationDateForReview: string | null;
+  expirationDateReviewedAt: string | null;
   status: DocumentStatusCode;
   statusDescription: string | null;
   rejectionReason: string | null;
@@ -27,10 +29,6 @@ export interface Document {
   createdAt: string;
   updatedAt: string;
   analysis: DocumentAnalysisSummary | null;
-}
-
-export interface DocumentListResponse {
-  items: Document[];
 }
 
 export type DocumentStatusCode = 1 | 2 | 3;

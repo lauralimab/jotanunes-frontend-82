@@ -68,37 +68,30 @@ body {
 
 .page-wrapper {
   width: 100%;
-  padding: 32px 32px 48px;
+  padding: 2rem clamp(1.5rem, 4vw, 4rem) 2rem;
 }
 
 .page-wrapper-inner {
-  width: 90%;
-  max-width: 1200px;
-
+  width: 100%;
+  max-width: 1500px;
   margin: 0 auto;
 }
 
-@media (max-width: 1300px) {
-  .page-wrapper-inner {
-    width: 94%;
-    max-width: 1100px;
+@media (max-width: 640px) {
+  .page-wrapper {
+    padding: 1rem .875rem 1.5rem;
   }
 }
 
-@media (max-width: 900px) {
+@media (min-width: 900px) and (max-height: 900px) {
   .page-wrapper {
-    padding: 24px 20px 36px;
-  }
-
-  .page-wrapper-inner {
-    width: 100%;
-    max-width: 100%;
+    padding: 1.5rem clamp(1.5rem, 4vw, 4rem) 1rem;
   }
 }
 
-@media (max-width: 600px) {
+@media (min-width: 900px) and (max-height: 800px) {
   .page-wrapper {
-    padding: 18px 14px 30px;
+    padding: 1.25rem clamp(1.5rem, 4vw, 4rem) .75rem;
   }
 }
 
@@ -198,81 +191,74 @@ body {
 }
 
 
-.btn-primary {
-  background: var(--red-primary);
-  color: #ffffff;
+:root {
+  --button-confirm-background: #e2e8f0;
+  --button-confirm-hover: #cbd5e1;
+  --button-confirm-text: #1f2937;
+  --button-confirm-border: #cbd5e1;
+  --button-disabled-background: #f8fafc;
+  --button-disabled-text: #94a3b8;
+  --button-return-background: var(--red-primary);
+  --button-return-hover: var(--red-hover);
 }
 
-.btn-primary:hover {
-  background: var(--red-hover);
-
-  box-shadow:
-    0 4px 12px rgba(192, 26, 43, 0.18);
+/* Compatibility variants share confirmation colors without changing button geometry. */
+.btn-primary, .btn-confirm, .btn-success, .btn-warning {
+  background: var(--button-confirm-background);
+  color: var(--button-confirm-text);
+  border-color: var(--button-confirm-border);
 }
-
-
+/* Draw the missing border inside solid gray buttons without changing their size. */
+:is(.btn-primary, .btn-confirm, .btn-success, .btn-warning):not(.btn-return):not(.btn-danger) {
+  box-shadow: inset 0 0 0 1px var(--button-confirm-border);
+}
 .btn-secondary {
-  background: #f1f5f9;
-  color: #374151;
-
-  border: 1px solid #e2e8f0;
+  background: var(--button-confirm-background);
+  color: var(--button-confirm-text);
+  border: 1px solid var(--button-confirm-border);
 }
-
-.btn-secondary:hover {
-  background: #e2e8f0;
+:is(.btn-primary, .btn-secondary, .btn-confirm, .btn-success, .btn-warning):hover:not(:disabled):not(.btn-return):not(.btn-danger) {
+  background: var(--button-confirm-hover);
 }
-
-
-.btn-success {
-  background: #16a34a;
-  color: #ffffff;
+.btn-primary:hover:not(:disabled):not(.btn-return):not(.btn-danger) {
+  box-shadow: inset 0 0 0 1px var(--button-confirm-border), 0 4px 12px rgba(15, 23, 42, .18);
 }
-
-.btn-success:hover {
-  background: #15803d;
+:is(.btn-primary, .btn-secondary, .btn-confirm, .btn-success, .btn-warning):disabled:not(.btn-return):not(.btn-danger) {
+  background: var(--button-disabled-background);
+  color: var(--button-disabled-text);
+  border-color: #e2e8f0;
+  opacity: .65;
 }
-
-
-.btn-danger {
-  background: #dc2626;
-  color: #ffffff;
+:is(.btn-primary, .btn-confirm, .btn-success, .btn-warning):disabled:not(.btn-return):not(.btn-danger) {
+  box-shadow: inset 0 0 0 1px #e2e8f0;
 }
+.btn-ghost { background: transparent; color: #6b7280; border: 1px solid #e5e7eb; }
+.btn-ghost:hover:not(:disabled):not(.btn-return):not(.btn-danger) { background: #f9fafb; color: #374151; }
 
-.btn-danger:hover {
-  background: #b91c1c;
+/* Semantic overrides only change colors, retaining the original borders and sizes. */
+.btn-return { background: var(--button-return-background); color: #fff; border-color: var(--button-return-background); }
+.btn-return:hover:not(:disabled) { background: var(--button-return-hover); border-color: var(--button-return-hover); }
+.btn-danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+.btn-danger:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
+.btn-danger:disabled:hover { background: #dc2626; }
+:is(.btn-primary, .btn-secondary, .btn-confirm, .btn-success, .btn-warning, .btn-ghost, .btn-return, .btn-danger):focus-visible {
+  outline: 2px solid var(--red-primary); outline-offset: 3px;
 }
-
-.btn-danger:disabled:hover {
-  background: #dc2626;
-}
-
-
-.btn-warning {
-  background: #d97706;
-  color: #ffffff;
-}
-
-.btn-warning:hover {
-  background: #b45309;
-}
-
-
-.btn-ghost {
-  background: transparent;
-  color: #6b7280;
-
-  border: 1px solid #e5e7eb;
-}
-
-.btn-ghost:hover {
-  background: #f9fafb;
-  color: #374151;
-}
-
 
 .btn-sm {
   padding: 5px 10px;
   font-size: 12px;
+}
+
+.btn.btn-md {
+  min-height: 36px;
+  padding: 8px 10px;
+}
+
+/* Page/section actions share the dimensions of Nova obra; compact controls opt out. */
+.btn.btn-page-action {
+  min-height: 42px;
+  padding: 8px 16px;
 }
 
 .btn-icon {
@@ -1043,6 +1029,7 @@ body {
 
 
 .sidebar-link {
+  text-decoration: none;
   min-height: 44px;
 
   display: flex;
@@ -1073,6 +1060,13 @@ body {
     rgba(255, 255, 255, 0.10);
 
   color: #ffffff;
+}
+
+.sidebar-link:focus-visible,
+.sidebar-collapse-btn:focus-visible,
+.sidebar-logout-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -3px;
 }
 
 

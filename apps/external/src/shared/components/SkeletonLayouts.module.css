@@ -1,0 +1,12 @@
+.stack { display: grid; gap: 1.5rem; min-width: 0; }
+.lines { display: grid; gap: .75rem; min-width: 0; }
+.row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.identity { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; }
+.pendencyMetrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: .875rem; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem; }
+.documents { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: .875rem; }
+.document:global(.card) { display: grid; align-content: space-between; gap: 1.25rem; min-height: 245px; padding: 18px; }
+.tableScroll { overflow-x: auto; }
+.tableScroll table { min-width: 460px; }
+.history { display: grid; gap: .75rem; padding: .875rem 1rem; border: 1px solid #e2e8f0; border-radius: 10px; }

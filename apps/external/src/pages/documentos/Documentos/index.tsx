@@ -1,3 +1,4 @@
+import DocumentosSkeleton from "./components/DocumentosSkeleton";
 import {
   useEffect,
   useState,
@@ -5,7 +6,7 @@ import {
 
 import {
   useAuth,
-} from "../../../app/providers";
+} from "../../../app/auth";
 
 import Header from "../../../shared/components/Header";
 import PageWrapper from "../../../shared/components/PageWrapper";
@@ -28,7 +29,7 @@ async function getAllDocuments(
     SupplierDocument[] = [];
 
   let pageNumber = 1;
-  let totalPages = 1;
+  let totalPages: number;
 
   do {
     const result =
@@ -70,7 +71,7 @@ export default function DocumentosPage() {
     >([]);
 
   const [
-    isLoading,
+    isLoadingState,
     setIsLoading,
   ] =
     useState(true);
@@ -81,12 +82,13 @@ export default function DocumentosPage() {
   ] =
     useState("");
 
+  const isLoading = Boolean(auth?.accessToken) && isLoadingState;
+
   useEffect(() => {
     const accessToken =
       auth?.accessToken;
 
     if (!accessToken) {
-      setIsLoading(false);
       return;
     }
 
@@ -172,18 +174,7 @@ export default function DocumentosPage() {
         )}
 
         {isLoading ? (
-          <div
-            className="card"
-            style={{
-              padding: 40,
-              textAlign:
-                "center",
-              color:
-                "#475569",
-            }}
-          >
-            Carregando documentos...
-          </div>
+          <DocumentosSkeleton />
         ) : (
           <DocumentosCards
             documents={

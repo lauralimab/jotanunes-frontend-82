@@ -1,3 +1,4 @@
+import PendenciasSkeleton from "./components/PendenciasSkeleton";
 import {
   useEffect,
   useMemo,
@@ -6,7 +7,7 @@ import {
 
 import {
   useAuth,
-} from "../../../app/providers";
+} from "../../../app/auth";
 
 import Header from "../../../shared/components/Header";
 import Icon from "../../../shared/components/Icon";
@@ -451,16 +452,9 @@ function PendencyRow({
 
   return (
     <div
+      className="card"
       style={{
         padding: 16,
-
-        border:
-          "1px solid rgba(15, 23, 42, 0.08)",
-
-        borderRadius: 12,
-
-        background:
-          "rgba(255, 255, 255, 0.72)",
 
         display: "flex",
 
@@ -1198,21 +1192,7 @@ export default function PendenciasPage({
         )}
 
         {loading ? (
-          <div
-            className="card"
-
-            style={{
-              padding: 40,
-
-              textAlign:
-                "center",
-
-              color:
-                "#475569",
-            }}
-          >
-            Carregando pendências...
-          </div>
+          <PendenciasSkeleton />
         ) : (
           <>
             <div
@@ -1714,7 +1694,7 @@ export default function PendenciasPage({
                                 borderRadius: 10,
 
                                 background:
-                                  "rgba(255,255,255,0.52)",
+                                  "transparent",
                               }}
 
                               open={
@@ -2392,7 +2372,7 @@ export default function PendenciasPage({
                                             10,
 
                                           background:
-                                            "rgba(255,255,255,0.48)",
+                                            "transparent",
                                         }}
                                       >
                                         <summary

@@ -3,7 +3,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-import { useAuth } from "../providers";
+import { useAuth } from "../auth";
 
 import BrandLogo from "../../shared/components/BrandLogo";
 import Icon from "../../shared/components/Icon";

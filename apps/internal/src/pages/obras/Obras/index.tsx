@@ -12,6 +12,7 @@ import Toast from "../../../shared/components/Toast";
 import WorkSiteFormModal from "../components/WorkSiteFormModal";
 import DeleteWorkSiteModal from "../components/DeleteWorkSiteModal";
 import WorkSiteCover from "../components/WorkSiteCover";
+import { workSiteImages } from '../../../shared/api/workSiteImages';
 import { normalizeWorkSiteName } from "../formatters";
 import styles from "../obras.module.css";
 
@@ -21,7 +22,7 @@ type ListState = { items: WorkSite[] | null; error: unknown };
 function WorkSiteCard({ workSite, onDetails }: { workSite: WorkSite; onDetails: () => void }) {
   return <article className={`card ${styles.workSiteCard}`} aria-label={workSite.name}>
     <button type="button" className={styles.cardLink} aria-label={`Ver detalhes de ${workSite.name}`} onClick={onDetails} />
-    <WorkSiteCover />
+    <WorkSiteCover image={workSiteImages.resolve(workSite)} name={workSite.name} />
     <div className={styles.cardContent}>
       <div className={styles.cardHeading}><span className={styles.cardIcon} aria-hidden="true"><Icon name="crane" size={19} /></span><div className={styles.cardName}><h3 title={workSite.name}>{workSite.name}</h3></div><span className={styles.cardArrow} aria-hidden="true"><Icon name="chevron-right" size={18} /></span></div>
     </div>
@@ -68,13 +69,13 @@ export default function ObrasPage({ onSelectWorkSite }: { onSelectWorkSite: (id:
   }
 
   return <>
-    <Header title="Obras" subtitle="Gerencie as obras e os períodos"
-      actions={<button type="button" className="btn btn-primary" disabled={loading || result?.items === null} onClick={() => setForm({})}><Icon name="plus" size={15} />Nova obra</button>} />
+    <Header title="Obras" subtitle="Gerencie as obras e os períodos" />
     <PageWrapper>
       <div className={`card ${styles.catalog}`}>
         <form className={styles.filters} onSubmit={event => { event.preventDefault(); setSearch(draftSearch.trim()); setPage(1); }}>
           <label className={styles.search}><span>Buscar obra</span><div className={styles.searchInput}><span><Icon name="search" size={15} /></span><input className="input-base" type="search" placeholder="Buscar por nome" value={draftSearch} onChange={event => setDraftSearch(event.target.value)} />{draftSearch && <ClearSearchButton onClear={() => setDraftSearch("")} />}</div></label>
           <button type="submit" className={`btn btn-primary ${styles.searchButton}`} disabled={loading || result?.error !== null}><Icon name="search" size={15} />Buscar</button>
+          <button type="button" className="btn btn-primary btn-page-action" style={{ marginLeft: 'auto' }} disabled={loading || result?.items === null} onClick={() => setForm({})}><Icon name="plus" size={15} />Nova obra</button>
         </form>
         {result?.error ? <ErrorState error={result.error} /> : <div className={styles.catalogPanel} aria-busy={loading}>
           <div className={styles.catalogGrid}>

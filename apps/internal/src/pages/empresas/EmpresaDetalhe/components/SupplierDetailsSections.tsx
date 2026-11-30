@@ -26,7 +26,8 @@ export function SupplierDetailsSectionsSkeleton() {
 
 type Props = {
   companyId: number;
-  supplierType: SupplierType;
+  workSiteId: number;
+  supplierType: SupplierType | 3;
   initialSearch?: string;
   initialPage?: number;
   initialOrder?: "asc" | "desc";
@@ -35,13 +36,15 @@ type Props = {
   onAnalyzeDocument: (documentId: number, search: string, page: number, sort: "document" | "supplier" | "status", order: "asc" | "desc") => void;
 };
 
-export default function SupplierDetailsSections({ companyId, supplierType, initialSearch = "", initialPage = 1, initialOrder, initialSort, initialSection = "requests", onAnalyzeDocument }: Props) {
+export default function SupplierDetailsSections({ companyId, workSiteId, supplierType, initialSearch = "", initialPage = 1, initialOrder, initialSort, initialSection = "requests", onAnalyzeDocument }: Props) {
   const id = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [activeSection, setActiveSection] = useState<SupplierDetailSection>(initialSection);
 
   function selectSection(section: SupplierDetailSection) {
+    if (document.querySelector('dialog:modal')) return false;
     setActiveSection(section);
+    return true;
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -54,17 +57,16 @@ export default function SupplierDetailsSections({ companyId, supplierType, initi
       default: return;
     }
     event.preventDefault();
-    selectSection(sections[next].id);
-    tabRefs.current[next]?.focus();
+    if (selectSection(sections[next].id)) tabRefs.current[next]?.focus();
   }
 
   const activePanel = activeSection === "requests"
-    ? <SupplierRequests companyId={companyId} supplierType={supplierType} />
+    ? <SupplierRequests workSiteId={workSiteId} companyId={companyId} supplierType={supplierType} />
     : activeSection === "documents"
-      ? <ContextDocumentsSection key={`supplier-${companyId}`} companyId={companyId} initialSearch={initialSearch} initialPage={initialPage} initialOrder={initialOrder} initialSort={initialSort} onAnalyze={onAnalyzeDocument} />
+      ? <ContextDocumentsSection key={`supplier-${companyId}`} companyId={companyId} workSiteId={workSiteId} initialSearch={initialSearch} initialPage={initialPage} initialOrder={initialOrder} initialSort={initialSort} onAnalyze={onAnalyzeDocument} />
       : activeSection === "users"
         ? <SupplierUsers key={`users-${companyId}`} companyId={companyId} />
-        : <SupplierWorkers key={`workers-${companyId}`} companyId={companyId} />;
+        : <SupplierWorkers workSiteId={workSiteId} key={`workers-${companyId}`} companyId={companyId} />;
 
   return <div className={styles.area}>
     <div className={styles.tabList} role="tablist" aria-label="Seções do fornecedor">

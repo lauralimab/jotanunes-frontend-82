@@ -44,10 +44,10 @@ export default function ProfileTabs({
         marginBottom: 20,
 
         background:
-          "rgba(226, 232, 240, 0.72)",
+          "var(--glass-background)",
 
         border:
-          "1px solid rgba(148, 163, 184, 0.16)",
+          "1px solid var(--glass-border-color)",
 
         borderRadius: 11,
         padding: 4,
@@ -76,7 +76,7 @@ export default function ProfileTabs({
               padding: "8px 18px",
 
               background: isActive
-                ? "rgba(255, 255, 255, 0.94)"
+                ? "var(--glass-background-hover)"
                 : "transparent",
 
               border: "none",

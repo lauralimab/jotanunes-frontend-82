@@ -3,8 +3,9 @@ import type { WorkSite, WorkSiteRequest } from '../types/worksite'
 
 const base = '/api/worksite'
 
-export function getWorkSites(signal?: AbortSignal): Promise<WorkSite[]> {
-  return requestApi(base, 'Não foi possível carregar as obras.', { method: 'GET', signal })
+export function getWorkSites(signal?: AbortSignal, name?: string): Promise<WorkSite[]> {
+  const query = name?.trim() ? `?${new URLSearchParams({ Name: name.trim() })}` : ''
+  return requestApi(`${base}${query}`, 'Não foi possível carregar as obras.', { method: 'GET', signal })
 }
 
 export function getWorkSite(id: number, signal?: AbortSignal): Promise<WorkSite> {

@@ -89,6 +89,9 @@ export type SupplyRequestStatus =
   | 3
   | 4;
 
+/** Domain values confirmed against SupplyRequestStatus.cs on 2026-11-24. */
+export const SupplyRequestStatuses = { Open: 1, InProgress: 2, Completed: 3, Cancelled: 4 } as const;
+
 export type SupplyRequestPending = {
   periodStart: string;
   periodEnd: string;
@@ -151,4 +154,11 @@ export type SupplyRequestFilters = {
   hasPending?: boolean;
   pageNumber?: number;
   pageSize?: number;
+  companyName?: string;
+  workSiteName?: string;
+  orderBy?: 1 | 2 | 3 | 4 | 5 | 6;
+  orderDirection?: 1 | 2;
 };
+
+export type WorkSiteSupplyRequestFilters = Omit<SupplyRequestFilters, 'workSiteId'>;
+export type AllWorkSiteSupplyRequestFilters = Omit<WorkSiteSupplyRequestFilters, 'pageNumber'>;
