@@ -15,6 +15,7 @@ import PortalLayout from "./layouts/PortalLayout";
 
 import LoginPage from "../pages/auth/Login";
 import EsqueciSenhaPage from "../pages/auth/EsqueciSenha";
+import RedefinirSenhaPage from "../pages/auth/RedefinirSenha";
 import TrocarSenhaPage from "../pages/auth/TrocarSenha";
 
 import InicioPage from "../pages/inicio/Inicio";
@@ -284,6 +285,38 @@ export default function AppRouter({
               }
             />
           )
+        }
+      />
+
+      {/* REDEFINIR SENHA: abre mesmo com sessão ativa, pois o link vem do e-mail */}
+      <Route
+        path={
+          ROUTES.resetPassword
+        }
+        element={
+          <RedefinirSenhaPage
+            onPasswordReset={
+              onLogout
+            }
+            onGoToLogin={() =>
+              navigate(
+                ROUTES.login,
+                {
+                  replace: true,
+                },
+              )
+            }
+            onRequestNewLink={() => {
+              void onLogout();
+
+              navigate(
+                ROUTES.forgotPassword,
+                {
+                  replace: true,
+                },
+              );
+            }}
+          />
         }
       />
 

@@ -9,6 +9,17 @@ export type ChangePasswordRequest = {
   newPasswordConfirmation: string;
 };
 
+export type ForgotPasswordRequest = {
+  email: string;
+};
+
+export type ResetPasswordRequest = {
+  email: string;
+  token: string;
+  newPassword: string;
+  newPasswordConfirmation: string;
+};
+
 export type AuthenticatedUser = {
   id: number;
   name: string;

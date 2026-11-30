@@ -2,7 +2,9 @@ import type {
   AuthenticatedUser,
   AuthToken,
   ChangePasswordRequest,
+  ForgotPasswordRequest,
   LoginRequest,
+  ResetPasswordRequest,
 } from "../types/auth";
 
 const API_URL =
@@ -159,6 +161,58 @@ export async function changePassword(
     (await response.json()) as AuthToken;
 
   return authToken;
+}
+
+export async function forgotPassword(
+  data: ForgotPasswordRequest,
+): Promise<void> {
+  const response = await fetch(
+    `${API_URL}/api/auth/forgot-password`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/json",
+      },
+      body: JSON.stringify(data),
+    },
+  );
+
+  if (!response.ok) {
+    const message =
+      await getErrorMessage(
+        response,
+        "Não foi possível solicitar a redefinição de senha.",
+      );
+
+    throw new Error(message);
+  }
+}
+
+export async function resetPassword(
+  data: ResetPasswordRequest,
+): Promise<void> {
+  const response = await fetch(
+    `${API_URL}/api/auth/reset-password`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type":
+          "application/json",
+      },
+      body: JSON.stringify(data),
+    },
+  );
+
+  if (!response.ok) {
+    const message =
+      await getErrorMessage(
+        response,
+        "Não foi possível redefinir a senha.",
+      );
+
+    throw new Error(message);
+  }
 }
 
 export async function logout(
