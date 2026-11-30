@@ -26,7 +26,7 @@ import SupplierScopeBoundary from "../shared/components/SupplierScopeBoundary";
 import { useWorkSite } from "./workSite/context";
 import { parseContextId } from './workSite/navigation';
 
-type ResolvedRoute = { screen: Screen; companyId?: number; workSiteId?: number; adminOriginWorkSiteId?: number } | { screen: null };
+type ResolvedRoute = { screen: Screen; companyId?: number; workSiteId?: number; adminOriginWorkSiteId?: number; supplierRegistration?: boolean } | { screen: null };
 
 function resolveRoute(pathname: string): ResolvedRoute {
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
@@ -52,6 +52,8 @@ function resolveRoute(pathname: string): ResolvedRoute {
   if (adminDocument && Number.isSafeInteger(Number(adminDocument[1])) && Number(adminDocument[1]) > 0) return { screen: 'document-analysis', adminOriginWorkSiteId: Number(adminDocument[1]) };
   const adminSupplier = normalizedPath.match(/^\/obras\/(\d+)\/fornecedores\/(\d+)$/);
   if (adminSupplier && [adminSupplier[1], adminSupplier[2]].every(id => Number.isSafeInteger(Number(id)) && Number(id) > 0)) return { screen: 'supplier-details', adminOriginWorkSiteId: Number(adminSupplier[1]), companyId: Number(adminSupplier[2]) };
+  const registrationMatch = normalizedPath.match(/^\/fornecedores\/(\d+)\/cadastro$/);
+  if (registrationMatch && Number.isSafeInteger(Number(registrationMatch[1])) && Number(registrationMatch[1]) > 0) return { screen: 'supplier-details', companyId: Number(registrationMatch[1]), supplierRegistration: true };
   const supplierMatch = normalizedPath.match(/^\/fornecedores\/(\d+)$/);
   if (supplierMatch) {
     const companyId = Number(supplierMatch[1]);
@@ -141,7 +143,8 @@ export default function AppRouter() {
   const invalidWorkSiteContext = contextualRoute && (workSiteContext.kind === 'invalid' ||
     (administrativeWorkSiteId !== undefined && workSiteContext.kind === 'valid' && workSiteContext.id !== administrativeWorkSiteId));
   const effectiveWorkSiteId = invalidWorkSiteContext ? undefined : administrativeWorkSiteId ?? activeWorkSiteId ?? undefined;
-  const operational = !administrativeWorkSiteId && route.screen !== null && route.screen !== "worksites" && route.screen !== "document-types";
+  const globalSupplierRegistration = route.screen === 'supplier-details' && route.supplierRegistration === true;
+  const operational = !globalSupplierRegistration && route.screen !== 'admin-suppliers' && !administrativeWorkSiteId && route.screen !== null && route.screen !== "worksites" && route.screen !== "document-types";
   const operationalHeadings: Partial<Record<Screen, { title: string; subtitle?: string }>> = {
     'admin-dashboard': { title: 'Dashboard Administrativo', subtitle: 'Pendências e prioridades da operação' },
     'admin-suppliers': { title: 'Fornecedores', subtitle: 'Gestão dos fornecedores' },
@@ -203,6 +206,7 @@ export default function AppRouter() {
         : route.screen === "document-types" ? <TiposDocumentosPage />
         : route.screen === "admin-dashboard" ? <InicioPage onNav={handleNav} onSelectCompany={companyId => navigate(`/fornecedores/${companyId}`)} onAnalyzeDocument={documentId => navigate(`/documentos/analise?documentId=${documentId}&returnTo=dashboard`)} />
         : route.screen === "admin-suppliers" ? <EmpresasPage />
+          : globalSupplierRegistration ? <EmpresaDetalhePage key={'global:' + route.companyId} registrationOnly companyId={route.companyId!} breadcrumbParents={[{ label: 'Todos os fornecedores', to: '/fornecedores?aba=todos' }]} editOnOpen={false} onEditClose={() => {}} onAnalyzeDocument={() => {}} onNav={() => navigate('/fornecedores?aba=todos')} />
           : route.screen === "supplier-details" ? <SupplierScopeBoundary workSiteId={effectiveWorkSiteId!} companyId={route.companyId!}><EmpresaDetalhePage breadcrumbParents={supplierParents} workSiteId={effectiveWorkSiteId!} onNav={screen => { if (screen === "admin-suppliers" && (administrativeWorkSiteId || workSiteOriginId)) navigate(`/obras/${administrativeWorkSiteId ?? workSiteOriginId}`); else handleNav(screen); }} companyId={route.companyId!} editOnOpen={editSupplierOnOpen} initialDocumentSearch={queryParams.get("documentSearch") ?? ""} initialDocumentPage={initialDocumentPage} initialDocumentOrder={initialDocumentOrder} initialDocumentSort={initialDocumentSort} initialSection={initialSupplierSection} onAnalyzeDocument={(documentId, documentSearch, documentPage, documentSort, documentOrder) => {
             const params = new URLSearchParams({ companyId: String(route.companyId), documentId: String(documentId), returnSearch: documentSearch, returnPage: String(documentPage), returnSort: documentSort, returnOrder: documentOrder, returnSection: "documents" });
             if (administrativeWorkSiteId) params.set("returnWorkSiteId", String(administrativeWorkSiteId));

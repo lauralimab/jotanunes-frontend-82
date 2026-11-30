@@ -1,3 +1,4 @@
+import NoWorkSiteSelected from '../../shared/components/NoWorkSiteSelected';
 import { useEffect, useState, type ReactNode } from 'react';
 import { getWorkSite } from '../../shared/api/worksite';
 import type { WorkSite } from '../../shared/types/worksite';
@@ -31,24 +32,21 @@ function WorkSiteMismatch({ workSiteId }: { workSiteId: number }) {
 }
 
 /** Operational pages opt in to integrationReady only after their queries and resource links are scoped. */
-export default function WorkSiteBoundary({ children, operational, title, subtitle, requiredWorkSiteId, integrationReady = false, integrationMessage }: {
+export default function WorkSiteBoundary({ children, operational, title, subtitle, requiredWorkSiteId, integrationReady = false, integrationMessage, embedded = false }: {
   children: ReactNode; operational: boolean; title: string; subtitle?: string;
-  requiredWorkSiteId?: number; integrationReady?: boolean; integrationMessage?: string;
+  requiredWorkSiteId?: number; integrationReady?: boolean; integrationMessage?: string; embedded?: boolean;
 }) {
   const context = useWorkSite();
   if (!operational) return <>{children}</>;
   const mismatch = context.activeWorkSiteId !== null && requiredWorkSiteId !== undefined && requiredWorkSiteId !== context.activeWorkSiteId;
   if (context.initialized && !context.loading && !context.error && context.activeWorkSite && !mismatch && integrationReady) return <>{children}</>;
-  return <>
-    <Header title={title} subtitle={subtitle} />
-    <PageWrapper>
-      <section className="card" aria-busy={context.loading}>
+  const content = context.initialized && !context.loading && !context.error && !context.activeWorkSite
+    ? <NoWorkSiteSelected />
+    : <section className="card" aria-busy={context.loading}>
         {!context.initialized || context.loading ? <div role="status" aria-label="Validando obra selecionada"><Skeleton width={200} height={20} /><div style={{ marginTop: 12 }}><Skeleton width="min(100%, 30rem)" height={14} /></div></div>
           : context.error ? <div role="alert"><h2 style={{ marginTop: 0, fontSize: 18 }}>Não foi possível validar a obra</h2><p>{context.error}</p>{context.pendingId !== null || context.activeWorkSite ? <button type="button" className="btn btn-secondary" onClick={() => void context.retryValidation()}>Tentar novamente</button> : <p>Escolha outra obra no cabeçalho.</p>}</div>
-          : !context.activeWorkSite ? <div><h2 style={{ marginTop: 0, fontSize: 18 }}>Selecione uma obra</h2><p>Escolha uma obra no cabeçalho para visualizar as informações desta seção.</p></div>
           : mismatch ? <WorkSiteMismatch workSiteId={requiredWorkSiteId!} />
-          : <div role="status"><h2 style={{ marginTop: 0, fontSize: 18 }}>Integração por obra pendente</h2><p>{integrationMessage ?? 'Esta seção ainda não está disponível para consulta por obra.'}</p><p>Obra selecionada: <strong>{context.activeWorkSite.name}</strong></p></div>}
-      </section>
-    </PageWrapper>
-  </>;
+          : <div role="status"><h2 style={{ marginTop: 0, fontSize: 18 }}>Integração por obra pendente</h2><p>{integrationMessage ?? 'Esta seção ainda não está disponível para consulta por obra.'}</p><p>Obra selecionada: <strong>{context.activeWorkSite?.name}</strong></p></div>}
+      </section>;
+  return embedded ? content : <><Header title={title} subtitle={subtitle} /><PageWrapper>{content}</PageWrapper></>;
 }

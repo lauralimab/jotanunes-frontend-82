@@ -21,6 +21,7 @@ function requestCompany<T>(path: string, fallback: string, options?: RequestInit
 
 export function getCompanies(
   filters: CompanyListFilters = {},
+  signal?: AbortSignal,
 ): Promise<CompanyPage> {
   const query = new URLSearchParams()
 
@@ -35,7 +36,7 @@ export function getCompanies(
   return requestCompany<CompanyPage>(
     search ? `?${search}` : '',
     'Não foi possível listar as empresas.',
-    { method: 'GET' },
+    { method: 'GET', signal },
   )
 }
 
