@@ -55,7 +55,8 @@ type Props = {
   initialDocumentOrder?: "asc" | "desc";
   initialDocumentSort?: "document" | "supplier" | "status";
   initialSection?: SupplierDetailSection;
-  workSiteId: number;
+  workSiteId?: number;
+  registrationOnly?: boolean;
 };
 
 const statuses = {
@@ -214,7 +215,7 @@ function Detail({
   );
 }
 
-function CompanyDetailsSkeleton() {
+function CompanyDetailsSkeleton({ registrationOnly = false }: { registrationOnly?: boolean }) {
   return (
     <div
       role="status"
@@ -439,7 +440,7 @@ function CompanyDetailsSkeleton() {
         </section>
       </div>
 
-      <SupplierDetailsSectionsSkeleton />
+      {!registrationOnly && <SupplierDetailsSectionsSkeleton />}
     </div>
   );
 }
@@ -457,6 +458,7 @@ export default function EmpresaDetalhePage({
   initialDocumentSort,
   initialSection,
   workSiteId,
+  registrationOnly = false,
 }: Props) {
   const [
     result,
@@ -581,8 +583,7 @@ export default function EmpresaDetalhePage({
       .toUpperCase();
 
   const editOpen =
-    editOnOpen ||
-    localEditOpen;
+    !registrationOnly && (editOnOpen || localEditOpen);
 
   function closeEdit() {
     setLocalEditOpen(
@@ -622,7 +623,7 @@ export default function EmpresaDetalhePage({
       <PageWrapper>
         <Breadcrumb loading={loading} items={[...breadcrumbParents, { label: company?.corporateName || company?.tradeName || "Fornecedor" }]} />
         {loading ? (
-          <CompanyDetailsSkeleton />
+          <CompanyDetailsSkeleton registrationOnly={registrationOnly} />
         ) : error ? (
           companyId === null ? (
             <div
@@ -779,14 +780,14 @@ export default function EmpresaDetalhePage({
                   />
                 </div>
               </div>
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", alignSelf: "center", justifyContent: "center", gap: 8, marginLeft: "auto", maxWidth: "100%" }}>
+              {!registrationOnly && <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", alignSelf: "center", justifyContent: "center", gap: 8, marginLeft: "auto", maxWidth: "100%" }}>
                 <button type="button" className="btn btn-secondary btn-sm btn-page-action" onClick={() => setLocalEditOpen(true)}>
                   <Icon name="edit" size={14} />Editar fornecedor
                 </button>
                 <button type="button" className="btn btn-primary btn-sm btn-page-action btn-danger" onClick={() => setShowDeleteModal(true)}>
                   <Icon name="trash" size={14} />Excluir fornecedor
                 </button>
-              </div>
+              </div>}
             </div>
 
             <div
@@ -921,7 +922,7 @@ export default function EmpresaDetalhePage({
               </section>
             </div>
 
-            <SupplierDetailsSections
+            {!registrationOnly && workSiteId !== undefined && <SupplierDetailsSections
               key={`supplier-${company.id}`}
               companyId={company.id}
               workSiteId={workSiteId}
@@ -932,7 +933,7 @@ export default function EmpresaDetalhePage({
               initialSort={initialDocumentSort}
               initialSection={initialSection}
               onAnalyzeDocument={onAnalyzeDocument}
-            />
+            />}
           </>
         ) : null}
       </PageWrapper>
@@ -954,7 +955,7 @@ export default function EmpresaDetalhePage({
         )}
 
       {company &&
-        showDeleteModal && (
+        !registrationOnly && showDeleteModal && (
           <ExcluirFornecedorModal
             expectedCompanyId={companyId!}
             company={company}

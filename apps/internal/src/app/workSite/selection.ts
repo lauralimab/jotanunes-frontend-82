@@ -122,6 +122,7 @@ export function workSiteChangeDestination(pathname: string, search: string): str
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/obras' || /^\/obras\/\d+$/.test(path) || path === '/tipos-documentos') return null;
   const params = new URLSearchParams(search);
+  if (path === '/fornecedores' && params.get('aba') === 'todos') return null;
   if (/^\/fornecedores\/\d+$/.test(path) || (path === '/documentos/analise' && (params.has('documentId') || params.has('companyId')))) return '/dashboard';
   const lists = ['/dashboard', '/fornecedores', '/documentos/analise', '/vencimentos', '/boletim-pagamento', '/autorizacoes-excepcionais', '/recebimento-material', '/notificacoes', '/historico'];
   return lists.includes(path) ? path : null;

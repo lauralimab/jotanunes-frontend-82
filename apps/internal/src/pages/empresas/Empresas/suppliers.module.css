@@ -1,0 +1,7 @@
+.search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; margin-bottom: 1.25rem; }
+.search label { flex: 1 1 16rem; max-width: 28rem; min-width: 0; }
+.search label > span { display: block; margin-bottom: .375rem; color: #475569; font-size: .75rem; font-weight: 600; }
+.searchInput { position: relative; }
+.searchInput input { padding-right: 2.75rem; }
+.results { margin-bottom: 1.25rem; }
+@media (max-width: 480px) { .search label { max-width: none; } .search > button { width: 100%; } }

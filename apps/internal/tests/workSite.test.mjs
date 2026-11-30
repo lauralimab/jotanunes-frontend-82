@@ -378,7 +378,7 @@ test('suppliers mount verified-link consultation while only RN18 pagination rema
   const html = renderWithContext(React.createElement(api.AppRouter), value, '/fornecedores');
   assert.match(html, /Os fornecedores são vinculados a esta obra por meio de solicitações/);
   assert.match(html, /Nova solicitação/);
-  assert.match(html, /Cadastrar fornecedor/);
+  assert.doesNotMatch(html, /Cadastrar fornecedor/);
   assert.doesNotMatch(html, /Novo Fornecedor/);
   assert.doesNotMatch(html, /paginação de fornecedores únicos por obra aguarda suporte/);
   assert.doesNotMatch(html, /A listagem por obra está indisponível/);
@@ -401,4 +401,56 @@ test('F5 router: a conflicting administrative query does not override the worksi
   const html = renderWithContext(React.createElement(api.AppRouter), value, '/obras/6/documentos/analise?obraId=4');
   assert.match(html, /Contexto de obra inválido/);
   assert.doesNotMatch(html, /aria-label="Documentos da obra"/);
+});
+
+
+test('no-worksite state has the approved copy and no alternative selection controls', () => {
+  const html = renderWithContext(React.createElement(api.WorkSiteBoundary, { operational: true, embedded: true, integrationReady: true, title: 'Documentos' }, 'must not mount'));
+  assert.match(html, /Nenhuma obra selecionada/);
+  assert.match(html, /Selecione uma obra no cabeçalho para visualizar as informações desta seção\./);
+  assert.match(html, /role="status"/);
+  assert.doesNotMatch(html, /<button|<select|<ul|must not mount/);
+});
+
+test('global supplier tab is accessible without a worksite, including during selection restoration', () => {
+  for (const value of [contextState(), contextState({ initialized: false, loading: true })]) {
+    const html = renderWithContext(React.createElement(api.AppRouter), value, '/fornecedores?aba=todos');
+    assert.match(html, /Todos os fornecedores/);
+    assert.match(html, /aria-labelledby="global-suppliers-title"/);
+    assert.match(html, /Buscar por nome ou CNPJ/);
+    assert.match(html, /Cadastrar fornecedor/);
+    assert.doesNotMatch(html, /Nenhuma obra selecionada|Validando obra selecionada|Nova solicitação/);
+    assert.equal(value.activeWorkSiteId, null);
+  }
+});
+
+test('worksite supplier tab remains scoped but exposes the tab switch without selection', () => {
+  const html = renderWithContext(React.createElement(api.AppRouter), contextState(), '/fornecedores');
+  assert.match(html, /Nenhuma obra selecionada/);
+  assert.match(html, /Todos os fornecedores/);
+  assert.doesNotMatch(html, /aria-labelledby="global-suppliers-title"/);
+});
+
+test('global supplier registration does not mount operational sections or accept edit query parameters', () => {
+  for (const value of [contextState(), contextState({ activeWorkSite: site(4), activeWorkSiteId: 4 })]) {
+    const html = renderWithContext(React.createElement(api.AppRouter), value, '/fornecedores/999/cadastro?editar=true&supplierSection=workers');
+    assert.match(html, /Carregando dados do fornecedor/);
+    assert.match(html, /Todos os fornecedores/);
+    assert.doesNotMatch(html, /Nenhuma obra selecionada|Fornecedor incompatível|Carregando seções|Editar fornecedor|Cadastrar Fornecedor|role="tablist"/);
+  }
+});
+
+test('worksite changes preserve global supplier navigation while contextual details keep their guard', () => {
+  assert.equal(api.workSiteChangeDestination('/fornecedores', '?aba=todos'), null);
+  assert.equal(api.workSiteChangeDestination('/fornecedores/10/cadastro', ''), null);
+  assert.equal(api.workSiteChangeDestination('/fornecedores/10', ''), '/dashboard');
+});
+
+test('supplier worksite tab still rejects an explicit context different from the header', () => {
+  const value = contextState({ activeWorkSite: site(4), activeWorkSiteId: 4 });
+  const html = renderWithContext(React.createElement(api.AppRouter), value, '/fornecedores?obraId=6');
+  assert.match(html, /Obra diferente da seleção atual/);
+  assert.match(html, /Todos os fornecedores/);
+  assert.doesNotMatch(html, /Os fornecedores são vinculados a esta obra/);
+  assert.equal(value.activeWorkSiteId, 4);
 });
