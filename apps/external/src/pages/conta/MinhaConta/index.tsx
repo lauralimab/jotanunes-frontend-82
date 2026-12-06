@@ -11,6 +11,16 @@ import ProfileTabs, {
   type ProfileTabId,
 } from "./components/ProfileTabs";
 
+import DadosCadastraisTab from "./components/DadosCadastraisTab";
+import HistoricoTab from "./components/HistoricoTab";
+
+const fieldGrid = {
+  display: "grid",
+  gridTemplateColumns:
+    "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+  gap: "18px 24px",
+};
+
 function getInitials(name: string) {
   return name
     .trim()
@@ -32,15 +42,28 @@ function formatDate(value: string | null) {
     : date.toLocaleString("pt-BR");
 }
 
+function formatCnpj(value: string) {
+  const digits = value.replace(/\D/g, "");
+
+  if (digits.length !== 14) {
+    return value;
+  }
+
+  return digits.replace(
+    /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,
+    "$1.$2.$3/$4-$5",
+  );
+}
+
 function Field({
   label,
   value,
 }: {
   label: string;
-  value?: string;
+  value?: string | null;
 }) {
   return (
-    <div>
+    <div style={{ minWidth: 0 }}>
       <div
         style={{
           fontSize: 11.5,
@@ -64,22 +87,9 @@ function Field({
           overflowWrap: "anywhere",
         }}
       >
-        {value || "Não informado"}
+        {value?.trim() || "Não informado"}
       </div>
     </div>
-  );
-}
-
-function formatCnpj(value: string) {
-  const digits = value.replace(/\D/g, "");
-
-  if (digits.length !== 14) {
-    return value;
-  }
-
-  return digits.replace(
-    /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,
-    "$1.$2.$3/$4-$5",
   );
 }
 
@@ -104,7 +114,9 @@ export default function MinhaContaPage() {
 
   const user = auth?.user;
 
-  if (!user) return null;
+  if (!auth || !user) {
+    return null;
+  }
 
   function clearPasswordForm() {
     setPasswordForm({
@@ -175,13 +187,6 @@ export default function MinhaContaPage() {
     }
   }
 
-  const fieldGrid = {
-    display: "grid",
-    gridTemplateColumns:
-      "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
-    gap: "18px 24px",
-  };
-
   return (
     <>
       <Header
@@ -191,6 +196,7 @@ export default function MinhaContaPage() {
 
       <PageWrapper>
         {/* IDENTIFICAÇÃO DO FORNECEDOR */}
+
         <div
           className="card"
           style={{
@@ -228,6 +234,7 @@ export default function MinhaContaPage() {
                 fontSize: 20,
                 fontWeight: 800,
                 color: "#0f172a",
+                overflowWrap: "anywhere",
               }}
             >
               {user.companyCorporateName}
@@ -243,10 +250,7 @@ export default function MinhaContaPage() {
                 fontSize: 13,
               }}
             >
-              <Icon
-                name="building"
-                size={15}
-              />
+              <Icon name="building" size={15} />
 
               CNPJ: {formatCnpj(user.companyCnpj)}
             </div>
@@ -257,12 +261,15 @@ export default function MinhaContaPage() {
           </span>
         </div>
 
+        {/* ABAS DO PERFIL */}
+
         <ProfileTabs
           activeTab={activeTab}
           onChange={setActiveTab}
         />
 
         {/* DADOS CADASTRAIS */}
+
         {activeTab === "dados" && (
           <div
             style={{
@@ -270,6 +277,11 @@ export default function MinhaContaPage() {
               gap: 16,
             }}
           >
+            <DadosCadastraisTab
+              key={user.id}
+              accessToken={auth.accessToken}
+            />
+
             <div className="card">
               <h3
                 style={{
@@ -278,7 +290,6 @@ export default function MinhaContaPage() {
                   fontWeight: 700,
                 }}
               >
-                
                 Usuário responsável pelo acesso
               </h3>
 
@@ -306,28 +317,32 @@ export default function MinhaContaPage() {
                 background: "#f8fafc",
                 color: "#475569",
                 fontSize: 13,
+                lineHeight: 1.5,
               }}
             >
-              <Icon
-                name="shield"
-                size={19}
-              />
+              <div style={{ flexShrink: 0 }}>
+                <Icon name="shield" size={19} />
+              </div>
 
-              Os dados cadastrais são gerenciados pela
-              Jotanunes. Caso seja necessário atualizar
-              alguma informação, entre em contato com
-              a equipe responsável.
+              <span>
+                Os dados cadastrais são gerenciados
+                pela Jotanunes. Caso seja necessário
+                atualizar alguma informação, entre
+                em contato com a equipe responsável.
+              </span>
             </div>
           </div>
         )}
 
         {/* ACESSO E SEGURANÇA */}
+
         {activeTab === "acesso" && (
           <div className="card">
             <h3
               style={{
                 margin: "0 0 20px",
                 fontSize: 15,
+                fontWeight: 700,
               }}
             >
               Credenciais de Acesso
@@ -348,7 +363,10 @@ export default function MinhaContaPage() {
             {success && (
               <p
                 role="status"
-                style={{ color: "#15803d" }}
+                style={{
+                  color: "#15803d",
+                  fontSize: 13,
+                }}
               >
                 {success}
               </p>
@@ -361,10 +379,12 @@ export default function MinhaContaPage() {
                 style={{ marginTop: 20 }}
                 onClick={() => {
                   setSuccess("");
+                  setError("");
                   setShowPasswordForm(true);
                 }}
               >
                 <Icon name="shield" size={15} />
+
                 Alterar senha
               </button>
             ) : (
@@ -377,23 +397,25 @@ export default function MinhaContaPage() {
                   gap: 14,
                 }}
               >
-                {([
-                  {
-                    key: "atual",
-                    label: "Senha atual",
-                    autoComplete: "current-password",
-                  },
-                  {
-                    key: "nova",
-                    label: "Nova senha",
-                    autoComplete: "new-password",
-                  },
-                  {
-                    key: "confirmar",
-                    label: "Confirmar nova senha",
-                    autoComplete: "new-password",
-                  },
-                ] as const).map((field) => (
+                {(
+                  [
+                    {
+                      key: "atual",
+                      label: "Senha atual",
+                      autoComplete: "current-password",
+                    },
+                    {
+                      key: "nova",
+                      label: "Nova senha",
+                      autoComplete: "new-password",
+                    },
+                    {
+                      key: "confirmar",
+                      label: "Confirmar nova senha",
+                      autoComplete: "new-password",
+                    },
+                  ] as const
+                ).map((field) => (
                   <label key={field.key}>
                     <div
                       style={{
@@ -469,19 +491,13 @@ export default function MinhaContaPage() {
           </div>
         )}
 
-        {/* HISTÓRICO */}
+        {/* HISTÓRICO DE ALTERAÇÕES */}
+
         {activeTab === "historico" && (
-          <div
-            className="card"
-            style={{
-              padding: 32,
-              textAlign: "center",
-              color: "#475569",
-            }}
-          >
-            O histórico de alterações cadastrais
-            ainda não está disponível no portal.
-          </div>
+          <HistoricoTab
+            key={user.id}
+            accessToken={auth.accessToken}
+          />
         )}
       </PageWrapper>
     </>

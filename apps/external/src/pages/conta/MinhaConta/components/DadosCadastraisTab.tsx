@@ -1,414 +1,285 @@
-import { createContext, useContext } from "react";
+import { useEffect, useState } from "react";
 
-type AccountForm = {
-    razao: string;
-    fantasia: string;
-    cnpj: string;
-    ie: string;
-    im: string;
-    cnaePrincipal: string;
-    abertura: string;
-    porte: string;
-    email: string;
-    emailSecundario: string;
-    telefone: string;
-    celular: string;
-    site: string;
-    cep: string;
-    logradouro: string;
-    numero: string;
-    complemento: string;
-    bairro: string;
-    cidade: string;
-    uf: string;
-    responsavel: string;
-    cpfResponsavel: string;
-    cargoResponsavel: string;
-    emailResponsavel: string;
-    telefoneResponsavel: string;
-    unidade: string;
-    contrato: string;
-    inicioContrato: string;
-    fimContrato: string;
-    emailLogin: string;
+import { getProfileCompany } from "../../../../shared/api/profile";
+
+import type {
+  CompanyProfile,
+} from "../../../../shared/types/profile";
+
+type Props = {
+  accessToken: string;
 };
 
-export type { AccountForm };
-
-type DadosCadastraisTabProps = {
-    form: AccountForm;
-    editMode: boolean;
-    onFieldChange: (
-        field: keyof AccountForm,
-        value: string,
-    ) => void;
+const fieldGrid = {
+  display: "grid",
+  gridTemplateColumns:
+    "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+  gap: "18px 24px",
 };
-
-type FieldProps = {
-    label: string;
-    field: keyof AccountForm;
-    type?: string;
-};
-
-type FieldContextValue = {
-    form: AccountForm;
-    editMode: boolean;
-    onFieldChange: (
-        field: keyof AccountForm,
-        value: string,
-    ) => void;
-};
-
-const FieldContext =
-    createContext<FieldContextValue>({
-        form: {} as AccountForm,
-        editMode: false,
-        onFieldChange: () => {},
-    });
 
 function Field({
-    label,
-    field,
-    type = "text",
-}: FieldProps) {
-    const { form, editMode, onFieldChange } =
-        useContext(FieldContext);
+  label,
+  value,
+}: {
+  label: string;
+  value?: string | null;
+}) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div
+        style={{
+          fontSize: 11.5,
+          fontWeight: 600,
+          color: "#475569",
+          marginBottom: 6,
+          textTransform: "uppercase",
+          letterSpacing: "0.05em",
+        }}
+      >
+        {label}
+      </div>
 
-    return (
-        <div>
-            <label
-                style={{
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "#475569",
-                    display: "block",
-                    marginBottom: 5,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.05em",
-                }}
-            >
-                {label}
-            </label>
-
-            {editMode ? (
-                <input
-                    className="input-base"
-                    type={type}
-                    value={form[field]}
-                    onChange={(event) =>
-                        onFieldChange(
-                            field,
-                            event.target.value,
-                        )
-                    }
-                    style={{
-                        fontSize: 13.5,
-                    }}
-                />
-            ) : (
-                <div
-                    style={{
-                        fontSize: 13.5,
-                        color: "#0f172a",
-                        padding: "8px 0",
-                        borderBottom:
-                            "1px solid #f1f5f9",
-                        fontWeight: 500,
-                    }}
-                >
-                    {form[field] || "—"}
-                </div>
-            )}
-        </div>
-    );
+      <div
+        style={{
+          fontSize: 13.5,
+          fontWeight: 500,
+          color: "#0f172a",
+          padding: "9px 0",
+          borderBottom: "1px solid #e2e8f0",
+          overflowWrap: "anywhere",
+        }}
+      >
+        {value?.trim() || "Não informado"}
+      </div>
+    </div>
+  );
 }
 
-function SectionTitle({
-    children,
-}: {
-    children: string;
-}) {
-    return (
-        <h3
-            style={{
-                margin: "0 0 18px",
-                fontSize: 13.5,
-                fontWeight: 700,
-                color: "#0f172a",
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-            }}
-        >
-            <span
-                style={{
-                    width: 4,
-                    height: 16,
-                    background: "#c01a2b",
-                    borderRadius: 2,
-                    display: "inline-block",
-                }}
-            />
+function formatPhone(value?: string) {
+  if (!value) return "";
 
-            {children}
-        </h3>
+  const digits = value.replace(/\D/g, "");
+
+  if (digits.length === 11) {
+    return digits.replace(
+      /^(\d{2})(\d{5})(\d{4})$/,
+      "($1) $2-$3",
     );
+  }
+
+  if (digits.length === 10) {
+    return digits.replace(
+      /^(\d{2})(\d{4})(\d{4})$/,
+      "($1) $2-$3",
+    );
+  }
+
+  return value;
+}
+
+function formatCep(value?: string) {
+  if (!value) return "";
+
+  const digits = value.replace(/\D/g, "");
+
+  return digits.length === 8
+    ? digits.replace(
+        /^(\d{5})(\d{3})$/,
+        "$1-$2",
+      )
+    : value;
+}
+
+function getSupplierType(type: number) {
+  switch (type) {
+    case 1:
+      return "Material";
+
+    case 2:
+      return "Mão de obra";
+
+    case 3:
+      return "Material e mão de obra";
+
+    default:
+      return "Não informado";
+  }
 }
 
 export default function DadosCadastraisTab({
-    form,
-    editMode,
-    onFieldChange,
-}: DadosCadastraisTabProps) {
+  accessToken,
+}: Props) {
+  const [company, setCompany] =
+    useState<CompanyProfile | null>(null);
+
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    getProfileCompany(
+      accessToken,
+      controller.signal,
+    )
+      .then((result) => {
+        if (controller.signal.aborted) return;
+
+        setCompany(result);
+        setError("");
+      })
+      .catch((cause) => {
+        if (controller.signal.aborted) return;
+
+        setCompany(null);
+
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : "Não foi possível carregar o cadastro.",
+        );
+      });
+
+    return () => controller.abort();
+  }, [accessToken]);
+
+  if (error) {
     return (
-        <FieldContext.Provider
-            value={{ form, editMode, onFieldChange }}
-        >
-            <div
-                style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 16,
-                }}
-            >
-                <div className="card">
-                    <SectionTitle>
-                        Identificação da Empresa
-                    </SectionTitle>
-
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "repeat(auto-fit, minmax(220px, 1fr))",
-                            gap: "14px 20px",
-                        }}
-                    >
-                        <div
-                            style={{
-                                gridColumn: "span 2",
-                            }}
-                        >
-                            <Field
-                                label="Razão Social"
-                                field="razao"
-                            />
-                        </div>
-
-                        <Field
-                            label="Nome Fantasia"
-                            field="fantasia"
-                        />
-
-                        <Field
-                            label="CNPJ"
-                            field="cnpj"
-                        />
-
-                        <Field
-                            label="Inscrição Estadual"
-                            field="ie"
-                        />
-
-                        <Field
-                            label="Inscrição Municipal"
-                            field="im"
-                        />
-
-                        <div
-                            style={{
-                                gridColumn: "span 2",
-                            }}
-                        >
-                            <Field
-                                label="CNAE Principal"
-                                field="cnaePrincipal"
-                            />
-                        </div>
-
-                        <Field
-                            label="Porte"
-                            field="porte"
-                        />
-
-                        <Field
-                            label="Data de Abertura"
-                            field="abertura"
-                        />
-
-                        <Field
-                            label="Unidade Jotanunes"
-                            field="unidade"
-                        />
-
-                        <Field
-                            label="Contrato"
-                            field="contrato"
-                        />
-
-                        <Field
-                            label="Início do Contrato"
-                            field="inicioContrato"
-                        />
-
-                        <Field
-                            label="Fim do Contrato"
-                            field="fimContrato"
-                        />
-                    </div>
-                </div>
-
-                <div className="card">
-                    <SectionTitle>
-                        Contato
-                    </SectionTitle>
-
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "repeat(auto-fit, minmax(220px, 1fr))",
-                            gap: "14px 20px",
-                        }}
-                    >
-                        <div
-                            style={{
-                                gridColumn: "span 2",
-                            }}
-                        >
-                            <Field
-                                label="E-mail Principal"
-                                field="email"
-                                type="email"
-                            />
-                        </div>
-
-                        <Field
-                            label="E-mail NF-e"
-                            field="emailSecundario"
-                            type="email"
-                        />
-
-                        <Field
-                            label="Telefone"
-                            field="telefone"
-                        />
-
-                        <Field
-                            label="Celular / WhatsApp"
-                            field="celular"
-                        />
-
-                        <Field
-                            label="Site"
-                            field="site"
-                        />
-                    </div>
-                </div>
-
-                <div className="card">
-                    <SectionTitle>
-                        Endereço
-                    </SectionTitle>
-
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "repeat(auto-fit, minmax(160px, 1fr))",
-                            gap: "14px 20px",
-                        }}
-                    >
-                        <Field
-                            label="CEP"
-                            field="cep"
-                        />
-
-                        <div
-                            style={{
-                                gridColumn: "span 2",
-                            }}
-                        >
-                            <Field
-                                label="Logradouro"
-                                field="logradouro"
-                            />
-                        </div>
-
-                        <Field
-                            label="Número"
-                            field="numero"
-                        />
-
-                        <Field
-                            label="Complemento"
-                            field="complemento"
-                        />
-
-                        <Field
-                            label="Bairro"
-                            field="bairro"
-                        />
-
-                        <Field
-                            label="Cidade"
-                            field="cidade"
-                        />
-
-                        <Field
-                            label="UF"
-                            field="uf"
-                        />
-                    </div>
-                </div>
-
-                <div className="card">
-                    <SectionTitle>
-                        Responsável Legal
-                    </SectionTitle>
-
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                                "repeat(auto-fit, minmax(220px, 1fr))",
-                            gap: "14px 20px",
-                        }}
-                    >
-                        <div
-                            style={{
-                                gridColumn: "span 2",
-                            }}
-                        >
-                            <Field
-                                label="Nome Completo"
-                                field="responsavel"
-                            />
-                        </div>
-
-                        <Field
-                            label="CPF"
-                            field="cpfResponsavel"
-                        />
-
-                        <Field
-                            label="Cargo"
-                            field="cargoResponsavel"
-                        />
-
-                        <Field
-                            label="E-mail"
-                            field="emailResponsavel"
-                            type="email"
-                        />
-
-                        <Field
-                            label="Telefone"
-                            field="telefoneResponsavel"
-                        />
-                    </div>
-                </div>
-            </div>
-        </FieldContext.Provider>
+      <div
+        className="card"
+        role="alert"
+        style={{ color: "#b91c1c" }}
+      >
+        {error}
+      </div>
     );
+  }
+
+  if (!company) {
+    return (
+      <div
+        className="card"
+        role="status"
+        style={{
+          padding: 24,
+          textAlign: "center",
+          color: "#475569",
+        }}
+      >
+        Carregando dados cadastrais...
+      </div>
+    );
+  }
+
+  const address = company.address;
+
+  return (
+    <>
+      <div className="card">
+        <h3
+          style={{
+            margin: "0 0 20px",
+            fontSize: 15,
+            fontWeight: 700,
+          }}
+        >
+          Dados da Empresa
+        </h3>
+
+        <div style={fieldGrid}>
+          <Field
+            label="Nome fantasia"
+            value={company.tradeName}
+          />
+
+          <Field
+            label="Inscrição estadual"
+            value={company.stateRegistration}
+          />
+
+          <Field
+            label="Tipo de fornecimento"
+            value={getSupplierType(company.supplierType)}
+          />
+
+          <Field
+            label="Responsável cadastrado"
+            value={company.responsibleName}
+          />
+        </div>
+      </div>
+
+      <div className="card">
+        <h3
+          style={{
+            margin: "0 0 20px",
+            fontSize: 15,
+            fontWeight: 700,
+          }}
+        >
+          Contato
+        </h3>
+
+        <div style={fieldGrid}>
+          <Field
+            label="Telefone"
+            value={formatPhone(company.phone)}
+          />
+
+          <Field
+            label="E-mail da empresa"
+            value={company.email}
+          />
+        </div>
+      </div>
+
+      <div className="card">
+        <h3
+          style={{
+            margin: "0 0 20px",
+            fontSize: 15,
+            fontWeight: 700,
+          }}
+        >
+          Endereço
+        </h3>
+
+        <div style={fieldGrid}>
+          <Field
+            label="Logradouro"
+            value={address?.street}
+          />
+
+          <Field
+            label="Número"
+            value={address?.number}
+          />
+
+          <Field
+            label="Complemento"
+            value={address?.complement}
+          />
+
+          <Field
+            label="Bairro"
+            value={address?.neighborhood}
+          />
+
+          <Field
+            label="Cidade / UF"
+            value={[
+              address?.city,
+              address?.state,
+            ]
+              .filter(Boolean)
+              .join(" / ")}
+          />
+
+          <Field
+            label="CEP"
+            value={formatCep(address?.zipCode)}
+          />
+        </div>
+      </div>
+    </>
+  );
 }
