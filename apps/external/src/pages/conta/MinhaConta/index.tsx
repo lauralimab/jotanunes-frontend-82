@@ -1,526 +1,260 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
+
+import { useAuth } from "../../../app/auth";
 
 import Header from "../../../shared/components/Header";
-
 import Icon from "../../../shared/components/Icon";
-
 import PageWrapper from "../../../shared/components/PageWrapper";
 
-import StatusBadge from "../../../shared/components/StatusBadge";
-
 import ProfileTabs, {
-
   type ProfileTabId,
-
 } from "./components/ProfileTabs";
 
-import ChangePasswordModal from "./components/ChangePasswordModal";
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+}
 
-import DadosCadastraisTab, {
-  type AccountForm,
-} from "./components/DadosCadastraisTab";
+function formatDate(value: string | null) {
+  if (!value) return "Não informado";
 
-import AcessoSegurancaTab from "./components/AcessoSegurancaTab";
+  const date = new Date(value);
 
-import HistoricoTab from "./components/HistoricoTab";
-import { useToast } from "../../../shared/components/ToastContext";
+  return Number.isNaN(date.getTime())
+    ? "Não informado"
+    : date.toLocaleString("pt-BR");
+}
+
+function Field({
+  label,
+  value,
+}: {
+  label: string;
+  value?: string;
+}) {
+  return (
+    <div>
+      <div
+        style={{
+          fontSize: 11.5,
+          fontWeight: 600,
+          color: "#475569",
+          marginBottom: 6,
+          textTransform: "uppercase",
+          letterSpacing: "0.05em",
+        }}
+      >
+        {label}
+      </div>
+
+      <div
+        style={{
+          fontSize: 13.5,
+          fontWeight: 500,
+          color: "#0f172a",
+          padding: "9px 0",
+          borderBottom: "1px solid #e2e8f0",
+          overflowWrap: "anywhere",
+        }}
+      >
+        {value || "Não informado"}
+      </div>
+    </div>
+  );
+}
+
+function formatCnpj(value: string) {
+  const digits = value.replace(/\D/g, "");
+
+  if (digits.length !== 14) {
+    return value;
+  }
+
+  return digits.replace(
+    /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,
+    "$1.$2.$3/$4-$5",
+  );
+}
 
 export default function MinhaContaPage() {
-
-  const [editMode, setEditMode] = useState(false);
-  const { showToast } = useToast();
+  const { auth, handleChangePassword } = useAuth();
 
   const [activeTab, setActiveTab] =
     useState<ProfileTabId>("dados");
 
-  const [showPassModal, setShowPassModal] =
-
+  const [showPasswordForm, setShowPasswordForm] =
     useState(false);
 
-  const [passForm, setPassForm] = useState({
-
+  const [passwordForm, setPasswordForm] = useState({
     atual: "",
-
     nova: "",
-
     confirmar: "",
-
   });
 
-  const [form, setForm] = useState<AccountForm>({
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-    razao: "Serviços e Logística SA",
+  const user = auth?.user;
 
-    fantasia: "Selog",
+  if (!user) return null;
 
-    cnpj: "98.765.432/0001-11",
+  function clearPasswordForm() {
+    setPasswordForm({
+      atual: "",
+      nova: "",
+      confirmar: "",
+    });
 
-    ie: "0987654321",
+    setError("");
+  }
 
-    im: "—",
-
-    cnaePrincipal:
-
-      "7490-1/04 — Atividades de intermediação e agenciamento de serviços",
-
-    abertura: "14/03/2008",
-
-    porte: "Médio porte",
-
-    email: "contato@selog.com.br",
-
-    emailSecundario: "nfe@selog.com.br",
-
-    telefone: "(31) 3321-9900",
-
-    celular: "(31) 99821-4400",
-
-    site: "www.selog.com.br",
-
-    cep: "30150-280",
-
-    logradouro: "Rua Espírito Santo",
-
-    numero: "1200",
-
-    complemento: "Sala 801",
-
-    bairro: "Centro",
-
-    cidade: "Belo Horizonte",
-
-    uf: "MG",
-
-    responsavel: "Maria da Conceição Freitas",
-
-    cpfResponsavel: "321.987.654-00",
-
-    cargoResponsavel: "Diretora Administrativa",
-
-    emailResponsavel: "maria@selog.com.br",
-
-    telefoneResponsavel: "(31) 98812-3344",
-
-    unidade: "Belo Horizonte",
-
-    contrato: "CT-2024-0128",
-
-    inicioContrato: "01/03/2024",
-
-    fimContrato: "28/02/2026",
-
-    emailLogin: "maria@selog.com",
-
-  });
-
-  function handleField(
-    field: keyof AccountForm,
-    value: string,
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>,
   ) {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
+    event.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    const { atual, nova, confirmar } =
+      passwordForm;
+
+    if (!atual || !nova || !confirmar) {
+      setError("Preencha todos os campos.");
+      return;
+    }
+
+    if (nova.length < 8) {
+      setError(
+        "A nova senha deve ter pelo menos 8 caracteres.",
+      );
+      return;
+    }
+
+    if (atual === nova) {
+      setError(
+        "A nova senha deve ser diferente da senha atual.",
+      );
+      return;
+    }
+
+    if (nova !== confirmar) {
+      setError("As senhas não conferem.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      await handleChangePassword({
+        currentPassword: atual,
+        newPassword: nova,
+        newPasswordConfirmation: confirmar,
+      });
+
+      clearPasswordForm();
+      setShowPasswordForm(false);
+
+      setSuccess("Senha alterada com sucesso.");
+    } catch (changeError) {
+      setError(
+        changeError instanceof Error
+          ? changeError.message
+          : "Não foi possível alterar a senha.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function handleSave() {
-    setEditMode(false);
-
-    showToast(
-      "Alteração realizada com sucesso.",
-      "success",
-    );
-  }
+  const fieldGrid = {
+    display: "grid",
+    gridTemplateColumns:
+      "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+    gap: "18px 24px",
+  };
 
   return (
-
     <>
-
       <Header
-
         title="Meu Perfil"
-
-        subtitle="Gerencie as informações cadastrais e de acesso da sua empresa"
-
-        actions={
-
-          activeTab === "dados" ? (
-
-            editMode ? (
-
-              <div
-
-                style={{
-
-                  display: "flex",
-
-                  gap: 8,
-
-                }}
-
-              >
-
-                <button
-
-                  className="btn btn-ghost btn-sm"
-
-                  onClick={() =>
-
-                    setEditMode(false)
-
-                  }
-
-                >
-
-                  Cancelar
-
-                </button>
-
-                <button
-
-                  className="btn btn-primary btn-sm"
-
-                  onClick={handleSave}
-
-                >
-
-                  <Icon
-
-                    name="check"
-
-                    size={14}
-
-                  />
-
-                  Salvar alterações
-
-                </button>
-
-              </div>
-
-            ) : (
-
-              <button
-
-                className="btn btn-secondary btn-sm"
-
-                onClick={() =>
-
-                  setEditMode(true)
-
-                }
-
-              >
-
-                <Icon
-
-                  name="edit"
-
-                  size={14}
-
-                />
-
-                Editar dados
-
-              </button>
-
-            )
-
-          ) : null
-
-        }
-
+        subtitle="Consulte os dados cadastrais e as informações de acesso da sua empresa"
       />
 
       <PageWrapper>
-
+        {/* IDENTIFICAÇÃO DO FORNECEDOR */}
         <div
           className="card"
-
           style={{
-
             padding: "24px 28px",
-
             marginBottom: 20,
-
             display: "flex",
-
             alignItems: "center",
-
+            flexWrap: "wrap",
             gap: 20,
-
           }}
-
         >
-
           <div
-
             style={{
-
               width: 68,
-
               height: 68,
-
               borderRadius: 18,
-
               background:
-
-                "linear-gradient(135deg, #8b1220 0%, #c01a2b 100%)",
-
+                "linear-gradient(135deg, #8b1220, #c01a2b)",
               display: "flex",
-
               alignItems: "center",
-
               justifyContent: "center",
-
               fontSize: 26,
-
               fontWeight: 800,
-
               color: "#fff",
-
               flexShrink: 0,
-
-              letterSpacing: -1,
-
             }}
-
           >
-
-            SL
-
+            {getInitials(user.companyCorporateName)}
           </div>
 
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2
+              style={{
+                margin: 0,
+                fontSize: 20,
+                fontWeight: 800,
+                color: "#0f172a",
+              }}
+            >
+              {user.companyCorporateName}
+            </h2>
 
             <div
-
               style={{
-
+                marginTop: 8,
                 display: "flex",
-
                 alignItems: "center",
-
-                gap: 12,
-
-                flexWrap: "wrap",
-
+                gap: 7,
+                color: "#475569",
+                fontSize: 13,
               }}
-
             >
+              <Icon
+                name="building"
+                size={15}
+              />
 
-              <h2
-
-                style={{
-
-                  margin: 0,
-
-                  fontSize: 20,
-
-                  fontWeight: 800,
-
-                  color: "#0f172a",
-
-                  fontFamily:
-
-                    "'DM Sans', sans-serif",
-
-                }}
-
-              >
-
-                {form.razao}
-
-              </h2>
-
-              <StatusBadge status="pending" />
-
+              CNPJ: {formatCnpj(user.companyCnpj)}
             </div>
-
-            <div
-
-              style={{
-
-                display: "flex",
-
-                gap: 20,
-
-                marginTop: 6,
-
-                flexWrap: "wrap",
-
-              }}
-
-            >
-
-              {[
-
-                {
-
-                  icon: "building",
-
-                  value: form.cnpj,
-
-                },
-
-                {
-
-                  icon: "mappin",
-
-                  value: `${form.cidade} — ${form.uf}`,
-
-                },
-
-                {
-
-                  icon: "calendar",
-
-                  value: `Contrato ${form.contrato}`,
-
-                },
-
-                {
-
-                  icon: "money",
-
-                  value: form.unidade,
-
-                },
-
-              ].map(({ icon, value }) => (
-
-                <span
-
-                  key={value}
-
-                  style={{
-
-                    display: "flex",
-
-                    alignItems: "center",
-
-                    gap: 5,
-
-                    fontSize: 12.5,
-
-                    color: "#475569",
-
-                  }}
-
-                >
-
-                  <Icon
-
-                    name={icon}
-
-                    size={13}
-
-                    color="#64748b"
-
-                  />
-
-                  {value}
-
-                </span>
-
-              ))}
-
-            </div>
-
           </div>
 
-          <div
-
-            style={{
-
-              display: "flex",
-
-              gap: 32,
-
-              textAlign: "center",
-
-              flexShrink: 0,
-
-            }}
-
-          >
-
-            {[
-
-              {
-
-                value: "4",
-
-                label: "Funcionários",
-
-              },
-
-              {
-
-                value: "9",
-
-                label: "Documentos",
-
-              },
-
-              {
-
-                value: "3",
-
-                label: "Pendentes",
-
-              },
-
-            ].map(({ value, label }) => (
-
-              <div key={label}>
-
-                <div
-
-                  style={{
-
-                    fontSize: 22,
-
-                    fontWeight: 800,
-
-                    color: "#c01a2b",
-
-                    fontFamily:
-
-                      "'DM Sans', sans-serif",
-
-                  }}
-
-                >
-
-                  {value}
-
-                </div>
-
-                <div
-
-                  style={{
-
-                    fontSize: 11,
-
-                    color: "#64748b",
-
-                    marginTop: 2,
-
-                  }}
-
-                >
-
-                  {label}
-
-                </div>
-
-              </div>
-
-            ))}
-
-          </div>
-
+          <span className="badge badge-blue">
+            Fornecedor
+          </span>
         </div>
 
         <ProfileTabs
@@ -528,56 +262,228 @@ export default function MinhaContaPage() {
           onChange={setActiveTab}
         />
 
+        {/* DADOS CADASTRAIS */}
         {activeTab === "dados" && (
-          <DadosCadastraisTab
-            form={form}
-            editMode={editMode}
-            onFieldChange={handleField}
-          />
+          <div
+            style={{
+              display: "grid",
+              gap: 16,
+            }}
+          >
+            <div className="card">
+              <h3
+                style={{
+                  margin: "0 0 20px",
+                  fontSize: 15,
+                  fontWeight: 700,
+                }}
+              >
+                
+                Usuário responsável pelo acesso
+              </h3>
+
+              <div style={fieldGrid}>
+                <Field
+                  label="Nome"
+                  value={user.name}
+                />
+
+                <Field
+                  label="E-mail"
+                  value={user.email}
+                />
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                padding: "14px 16px",
+                borderRadius: 10,
+                border: "1px solid #cbd5e1",
+                background: "#f8fafc",
+                color: "#475569",
+                fontSize: 13,
+              }}
+            >
+              <Icon
+                name="shield"
+                size={19}
+              />
+
+              Os dados cadastrais são gerenciados pela
+              Jotanunes. Caso seja necessário atualizar
+              alguma informação, entre em contato com
+              a equipe responsável.
+            </div>
+          </div>
         )}
 
+        {/* ACESSO E SEGURANÇA */}
         {activeTab === "acesso" && (
-          <AcessoSegurancaTab
-            emailLogin={form.emailLogin}
-            onChangePassword={() =>
-              setShowPassModal(true)
-            }
-          />
+          <div className="card">
+            <h3
+              style={{
+                margin: "0 0 20px",
+                fontSize: 15,
+              }}
+            >
+              Credenciais de Acesso
+            </h3>
+
+            <div style={fieldGrid}>
+              <Field
+                label="E-mail de login"
+                value={user.email}
+              />
+
+              <Field
+                label="Último acesso"
+                value={formatDate(user.lastAccessAt)}
+              />
+            </div>
+
+            {success && (
+              <p
+                role="status"
+                style={{ color: "#15803d" }}
+              >
+                {success}
+              </p>
+            )}
+
+            {!showPasswordForm ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ marginTop: 20 }}
+                onClick={() => {
+                  setSuccess("");
+                  setShowPasswordForm(true);
+                }}
+              >
+                <Icon name="shield" size={15} />
+                Alterar senha
+              </button>
+            ) : (
+              <form
+                onSubmit={handleSubmit}
+                style={{
+                  marginTop: 24,
+                  maxWidth: 440,
+                  display: "grid",
+                  gap: 14,
+                }}
+              >
+                {([
+                  {
+                    key: "atual",
+                    label: "Senha atual",
+                    autoComplete: "current-password",
+                  },
+                  {
+                    key: "nova",
+                    label: "Nova senha",
+                    autoComplete: "new-password",
+                  },
+                  {
+                    key: "confirmar",
+                    label: "Confirmar nova senha",
+                    autoComplete: "new-password",
+                  },
+                ] as const).map((field) => (
+                  <label key={field.key}>
+                    <div
+                      style={{
+                        marginBottom: 6,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: "#475569",
+                      }}
+                    >
+                      {field.label}
+                    </div>
+
+                    <input
+                      className="input-base"
+                      type="password"
+                      autoComplete={field.autoComplete}
+                      required
+                      disabled={saving}
+                      value={passwordForm[field.key]}
+                      onChange={(event) =>
+                        setPasswordForm((current) => ({
+                          ...current,
+                          [field.key]: event.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                ))}
+
+                {error && (
+                  <div
+                    role="alert"
+                    style={{
+                      color: "#b91c1c",
+                      fontSize: 13,
+                    }}
+                  >
+                    {error}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={saving}
+                    onClick={() => {
+                      clearPasswordForm();
+                      setShowPasswordForm(false);
+                    }}
+                  >
+                    Cancelar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={saving}
+                  >
+                    {saving
+                      ? "Alterando..."
+                      : "Alterar senha"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         )}
 
+        {/* HISTÓRICO */}
         {activeTab === "historico" && (
-          <HistoricoTab />
+          <div
+            className="card"
+            style={{
+              padding: 32,
+              textAlign: "center",
+              color: "#475569",
+            }}
+          >
+            O histórico de alterações cadastrais
+            ainda não está disponível no portal.
+          </div>
         )}
       </PageWrapper>
-
-      {showPassModal && (
-        <ChangePasswordModal
-          values={passForm}
-          onChange={(field, value) =>
-            setPassForm((current) => ({
-              ...current,
-              [field]: value,
-            }))
-          }
-          onClose={() =>
-            setShowPassModal(false)
-          }
-          onSave={() => {
-            setShowPassModal(false);
-
-            setPassForm({
-              atual: "",
-              nova: "",
-              confirmar: "",
-            });
-
-            showToast(
-              "Senha alterada com sucesso.",
-              "success",
-            );
-          }}
-        />
-      )}
     </>
   );
 }

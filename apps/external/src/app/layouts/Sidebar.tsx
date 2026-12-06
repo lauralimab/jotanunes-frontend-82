@@ -63,16 +63,6 @@ export default function Sidebar({
     icon: "doc",
   },
   {
-    path: ROUTES.workers,
-    label: "Funcionários",
-    icon: "users",
-  },
-  {
-    path: ROUTES.companyData,
-    label: "Dados da Empresa",
-    icon: "building",
-  },
-  {
     path: ROUTES.account,
     label: "Meu Perfil",
     icon: "shield",
