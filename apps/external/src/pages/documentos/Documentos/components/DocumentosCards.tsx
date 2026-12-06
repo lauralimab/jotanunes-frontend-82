@@ -482,421 +482,241 @@ function DocumentCard({
   onHistory,
 }: {
   group: DocumentGroup;
-
-  accessToken?:
-  string;
-
-  onHistory:
-  () => void;
+  accessToken?: string;
+  onHistory: () => void;
 }) {
-  const document =
-    group.latest;
+  const document = group.latest;
 
-  const isRejected =
-    document.status === 3;
+  const isRejected = document.status === 3;
+  const isApproved = document.status === 2;
 
-  const isApproved =
-    document.status === 2;
+  const statusColor = isRejected
+    ? "#dc2626"
+    : isApproved
+      ? "#16a34a"
+      : "#d97706";
 
-  const statusColor =
-    isRejected
-      ? "#dc2626"
-      : isApproved
-        ? "#16a34a"
-        : "#d97706";
+  const iconBackground = isRejected
+    ? "#fef2f2"
+    : isApproved
+      ? "#f0fdf4"
+      : "#fffbeb";
 
-  const iconBackground =
-    isRejected
-      ? "#fef2f2"
-      : isApproved
-        ? "#f0fdf4"
-        : "#fffbeb";
+  const versionCount = group.versions.length;
+
+  const fields = [
+    {
+      label: "Referente a",
+      value:
+        document.workerName ??
+        document.companyCorporateName,
+    },
+    {
+      label: "Último envio",
+      value: formatDate(document.createdAt),
+    },
+    {
+      label: "Validade",
+      value: formatDate(document.expirationDate),
+    },
+    {
+      label: "Histórico",
+      value: `${versionCount} ${versionCount === 1 ? "envio" : "envios"
+        }`,
+    },
+  ];
 
   return (
     <article
       className="card"
       style={{
-
         padding: 18,
-
         display: "flex",
-
-        flexDirection:
-          "column",
-
-        minHeight: 245,
-
+        flexDirection: "column",
+        gap: 14,
+        minWidth: 0,
+        minHeight: 280,
       }}
     >
+      {/* ÍCONE E STATUS */}
       <div
         style={{
           display: "flex",
-
-          justifyContent:
-            "space-between",
-
-          alignItems:
-            "flex-start",
-
-          gap: 12,
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 10,
+          flexWrap: "wrap",
         }}
       >
         <div
           style={{
+            width: 40,
+            height: 40,
+            borderRadius: 10,
+            background: iconBackground,
+            color: statusColor,
             display: "flex",
-
-            alignItems:
-              "flex-start",
-
-            gap: 11,
-
-            minWidth: 0,
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
           }}
         >
-          <div
-            style={{
-              width: 42,
-
-              height: 42,
-
-              borderRadius: 11,
-
-              background:
-                iconBackground,
-
-              color:
-                statusColor,
-
-              display: "flex",
-
-              alignItems:
-                "center",
-
-              justifyContent:
-                "center",
-
-              flexShrink: 0,
-            }}
-          >
-            <Icon
-              name="doc"
-              size={19}
-            />
-          </div>
-
-          <div
-            style={{
-              minWidth: 0,
-            }}
-          >
-            <div
-              style={{
-                fontSize: 14,
-
-                fontWeight: 800,
-
-                color:
-                  "#0f172a",
-
-                lineHeight: 1.3,
-              }}
-            >
-              {
-                document.documentTypeName
-              }
-            </div>
-
-            <div
-              style={{
-                marginTop: 4,
-
-                fontSize: 11.5,
-
-                color:
-                  "#64748b",
-
-                overflowWrap:
-                  "anywhere",
-              }}
-            >
-              {
-                document.originalFileName
-              }
-            </div>
-          </div>
+          <Icon
+            name="doc"
+            size={19}
+            color={statusColor}
+          />
         </div>
 
         <StatusBadge
-          status={
-            getStatusKey(
-              document.status,
-            )
-          }
+          status={getStatusKey(document.status)}
         />
       </div>
 
-      <div
-        style={{
-          marginTop: 18,
-
-          display: "grid",
-
-          gridTemplateColumns:
-            "repeat(2, minmax(0, 1fr))",
-
-          gap:
-            "13px 18px",
-        }}
-      >
-        <div>
-          <div
-            style={{
-              fontSize: 10.5,
-
-              fontWeight: 700,
-
-              color:
-                "#64748b",
-
-              textTransform:
-                "uppercase",
-            }}
-          >
-            Referente a
-          </div>
-
-          <div
-            style={{
-              marginTop: 3,
-
-              fontSize: 12.5,
-
-              fontWeight: 600,
-
-              color:
-                "#334155",
-            }}
-          >
-            {document.workerName ??
-              document.companyCorporateName}
-          </div>
+      {/* NOME DO DOCUMENTO E ARQUIVO */}
+      <div style={{ minWidth: 0 }}>
+        <div
+          style={{
+            fontSize: 14,
+            fontWeight: 700,
+            color: "#0f172a",
+            lineHeight: 1.4,
+            minHeight: "2.8em",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {document.documentTypeName}
         </div>
 
-        <div>
-          <div
-            style={{
-              fontSize: 10.5,
-
-              fontWeight: 700,
-
-              color:
-                "#64748b",
-
-              textTransform:
-                "uppercase",
-            }}
-          >
-            Último envio
-          </div>
-
-          <div
-            style={{
-              marginTop: 3,
-
-              fontSize: 12.5,
-
-              fontWeight: 600,
-
-              color:
-                "#334155",
-            }}
-          >
-            {formatDate(
-              document.createdAt,
-            )}
-          </div>
-        </div>
-
-        <div>
-          <div
-            style={{
-              fontSize: 10.5,
-
-              fontWeight: 700,
-
-              color:
-                "#64748b",
-
-              textTransform:
-                "uppercase",
-            }}
-          >
-            Validade
-          </div>
-
-          <div
-            style={{
-              marginTop: 3,
-
-              fontSize: 12.5,
-
-              fontWeight: 600,
-
-              color:
-                "#334155",
-            }}
-          >
-            {formatDate(
-              document.expirationDate,
-            )}
-          </div>
-        </div>
-
-        <div>
-          <div
-            style={{
-              fontSize: 10.5,
-
-              fontWeight: 700,
-
-              color:
-                "#64748b",
-
-              textTransform:
-                "uppercase",
-            }}
-          >
-            Histórico
-          </div>
-
-          <div
-            style={{
-              marginTop: 3,
-
-              fontSize: 12.5,
-
-              fontWeight: 600,
-
-              color:
-                "#334155",
-            }}
-          >
-            {
-              group.versions
-                .length
-            }{" "}
-            envio(s)
-          </div>
+        <div
+          title={document.originalFileName}
+          style={{
+            marginTop: 4,
+            fontSize: 11.5,
+            color: "#64748b",
+            lineHeight: 1.5,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            maxWidth: "100%",
+          }}
+        >
+          {document.originalFileName}
         </div>
       </div>
 
+      {/* INFORMAÇÕES DO DOCUMENTO */}
+      <div
+        style={{
+          borderTop: "1px solid rgba(15,23,42,0.07)",
+          paddingTop: 14,
+          display: "grid",
+          gridTemplateColumns:
+            "repeat(2, minmax(0, 1fr))",
+          gap: "14px 16px",
+          alignItems: "start",
+        }}
+      >
+        {fields.map((field) => (
+          <div
+            key={field.label}
+            style={{ minWidth: 0 }}
+          >
+            <div
+              style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                color: "#64748b",
+                textTransform: "uppercase",
+                letterSpacing: "0.025em",
+                marginBottom: 4,
+              }}
+            >
+              {field.label}
+            </div>
+
+            <div
+              style={{
+                fontSize: 12.5,
+                fontWeight: 600,
+                color: "#334155",
+                lineHeight: 1.45,
+                overflowWrap: "anywhere",
+              }}
+            >
+              {field.value}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* OBRA VINCULADA */}
       {document.workSiteName && (
         <div
           style={{
-            marginTop: 13,
-
-            padding:
-              "8px 10px",
-
+            padding: "9px 11px",
             borderRadius: 8,
-
-            background:
-              "#f8fafc",
-
-            color:
-              "#475569",
-
+            background: "#f8fafc",
+            border: "1px solid #e2e8f0",
+            color: "#475569",
             fontSize: 11.5,
+            lineHeight: 1.5,
+            overflowWrap: "anywhere",
           }}
         >
-          <strong>
-            Obra:
-          </strong>{" "}
-          {
-            document.workSiteName
-          }
+          <strong>Obra:</strong>{" "}
+          {document.workSiteName}
         </div>
       )}
 
-      {document.rejectionReason && (
+      {/* MOTIVO DA REPROVAÇÃO */}
+      {isRejected && document.rejectionReason && (
         <div
           style={{
-            marginTop: 12,
-
-            padding:
-              "8px 10px",
-
+            padding: "9px 11px",
             borderRadius: 8,
-
-            background:
-              "#fef2f2",
-
-            border:
-              "1px solid #fecaca",
-
-            color:
-              "#991b1b",
-
+            background: "#fef2f2",
+            border: "1px solid #fecaca",
+            color: "#991b1b",
             fontSize: 11.5,
+            lineHeight: 1.5,
+            overflowWrap: "anywhere",
           }}
         >
-          <strong>
-            Motivo:
-          </strong>{" "}
-          {
-            document.rejectionReason
-          }
+          <strong>Motivo:</strong>{" "}
+          {document.rejectionReason}
         </div>
       )}
 
+      {/* AÇÕES */}
       <div
         style={{
           marginTop: "auto",
-
-          paddingTop: 16,
-
-          borderTop:
-            "1px solid rgba(15,23,42,0.06)",
-
+          paddingTop: 12,
+          borderTop: "1px solid rgba(15,23,42,0.07)",
           display: "flex",
-
-          justifyContent:
-            "space-between",
-
-          alignItems:
-            "center",
-
+          justifyContent: "space-between",
+          alignItems: "center",
           gap: 8,
-
           flexWrap: "wrap",
         }}
       >
         <DocumentoArquivoAcoes
-          documento={
-            document
-          }
-          accessToken={
-            accessToken
-          }
+          documento={document}
+          accessToken={accessToken}
         />
 
         <button
           type="button"
           className="btn btn-secondary btn-sm"
-          onClick={
-            onHistory
-          }
+          onClick={onHistory}
         >
-          <Icon
-            name="history"
-            size={13}
-          />
+          <Icon name="history" size={13} />
 
           Histórico
 
-          {group.versions.length >
-            1 &&
-            ` (${group.versions.length})`}
+          {versionCount > 1 &&
+            ` (${versionCount})`}
         </button>
       </div>
     </article>
@@ -1749,7 +1569,7 @@ export default function DocumentosCards({
                       "grid",
 
                     gridTemplateColumns:
-                      "repeat(auto-fit, minmax(360px, 1fr))",
+                      "repeat(auto-fit, minmax(min(100%, 330px), 1fr))",
 
                     gap: 14,
                   }}

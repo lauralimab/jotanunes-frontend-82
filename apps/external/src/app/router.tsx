@@ -26,7 +26,6 @@ import PendenciasPage from "../pages/documentos/Pendencias";
 
 import TrabalhadoresPage from "../pages/trabalhadores/Trabalhadores";
 
-import DadosEmpresaPage from "../pages/conta/DadosEmpresa";
 import MinhaContaPage from "../pages/conta/MinhaConta";
 
 import NaoEncontradoPage from "../pages/erros/NaoEncontrado";
@@ -347,11 +346,12 @@ export default function AppRouter({
 
         {/* DADOS DA EMPRESA */}
         <Route
-          path={
-            ROUTES.companyData
-          }
+          path={ROUTES.companyData}
           element={
-            <DadosEmpresaPage />
+            <Navigate
+              to={ROUTES.account}
+              replace
+            />
           }
         />
 
