@@ -10,7 +10,7 @@ export default function BoletimPage() {
   const [tab, setTab] = useState<"mensal" | "petrolina">("mensal");
   return (
     <>
-      <Header title="Boletim de Pagamento" subtitle="Renovação periódica | Regra Petrolina (quinzenal)" />
+      <Header title="Boletim de Pagamento" subtitle="Envio de documentação | Regra Petrolina (quinzenal)" />
       <PageWrapper>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 16, marginBottom: 24 }}>
           {[{ label: "Boletins Aprovados", value: 2, color: "#16a34a", bg: "#dcfce7" }, { label: "Aguardando Envio", value: 2, color: "#ca8a04", bg: "#fef9c3" }, { label: "Reprovados", value: 1, color: "#dc2626", bg: "#fee2e2" }, { label: "Vence esta semana", value: 1, color: "#d97706", bg: "#fff7ed" }].map(s => (
@@ -87,7 +87,7 @@ export default function BoletimPage() {
             <div style={{ padding: "16px 20px", borderBottom: "1px solid #f3f4f6", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>Boletim Mensal — Setembro/2026</h3>
-                <p style={{ margin: "3px 0 0", fontSize: 12, color: "#6b7280" }}>Renovação obrigatória até o último dia de cada mês</p>
+                <p style={{ margin: "3px 0 0", fontSize: 12, color: "#6b7280" }}>Prazo de envio de documentação conforme o período da obra</p>
               </div>
               <div style={{ display: "flex", gap: 8 }}><select className="select-base"><option>Setembro/2026</option><option>Agosto/2026</option><option>Julho/2026</option></select></div>
             </div>

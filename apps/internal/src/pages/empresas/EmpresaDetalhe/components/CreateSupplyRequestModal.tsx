@@ -504,8 +504,8 @@ export default function CreateSupplyRequestModal(props: Props) {
     const workerCount =
       requiredWorkerCount.trim()
         ? Number(
-            requiredWorkerCount,
-          )
+          requiredWorkerCount,
+        )
         : null;
 
     if (
@@ -530,21 +530,21 @@ export default function CreateSupplyRequestModal(props: Props) {
     try {
       submitRef.current = true;
       await runOperation(async () => {
-      const verifiedSite = await getWorkSite(requestWorkSiteId);
-      if (!verifiedSite || verifiedSite.id !== requestWorkSiteId || documentState?.key !== documentKey) throw new Error("Revalide a obra e os documentos antes de salvar.");
-      await createSupplyRequest(validateSupplyRequestDraft({
-        companyId,
-        workSiteId: requestWorkSiteId,
-        supplierType,
-        requiredWorkerCount:
-          supplierType === 2
-            ? workerCount
-            : null,
-        requiredDocumentTypeIds:
-          Array.from(
-            selectedIds,
-          ),
-      }, options));
+        const verifiedSite = await getWorkSite(requestWorkSiteId);
+        if (!verifiedSite || verifiedSite.id !== requestWorkSiteId || documentState?.key !== documentKey) throw new Error("Revalide a obra e os documentos antes de salvar.");
+        await createSupplyRequest(validateSupplyRequestDraft({
+          companyId,
+          workSiteId: requestWorkSiteId,
+          supplierType,
+          requiredWorkerCount:
+            supplierType === 2
+              ? workerCount
+              : null,
+          requiredDocumentTypeIds:
+            Array.from(
+              selectedIds,
+            ),
+        }, options));
 
       });
       onCreated();
@@ -598,133 +598,99 @@ export default function CreateSupplyRequestModal(props: Props) {
         </div>
 
         <div className={styles.body} aria-busy={loading}>
-        {loading ? (
-          <div role="status" aria-label="Carregando dados da solicitação" className={`${styles.fields} ${isWorkSiteMode ? styles.worksiteFields : ""}`}>
-            {(isWorkSiteMode ? [0, 1] : [0]).map(field => <div key={field} className={styles.skeletonField}>
-              <Skeleton width="35%" height={12} />
-              <Skeleton width="100%" height={40} borderRadius={8} />
-            </div>)}
-          </div>
-        ) : !workSiteResult?.error ? (
-          <>
-            <div className={`${styles.fields} ${isWorkSiteMode ? styles.worksiteFields : ""}`}>
-              <RequestWorkSiteCombobox sites={workSites} value={workSiteId} disabled={saving}
-                onChange={value => { setWorkSiteId(value); setSelectedIds(new Set()); setRequiredWorkerCount(""); setDirty(true); }} />
+          {loading ? (
+            <div role="status" aria-label="Carregando dados da solicitação" className={`${styles.fields} ${isWorkSiteMode ? styles.worksiteFields : ""}`}>
+              {(isWorkSiteMode ? [0, 1] : [0]).map(field => <div key={field} className={styles.skeletonField}>
+                <Skeleton width="35%" height={12} />
+                <Skeleton width="100%" height={40} borderRadius={8} />
+              </div>)}
+            </div>
+          ) : !workSiteResult?.error ? (
+            <>
+              <div className={`${styles.fields} ${isWorkSiteMode ? styles.worksiteFields : ""}`}>
+                <RequestWorkSiteCombobox sites={workSites} value={workSiteId} disabled={saving}
+                  onChange={value => { setWorkSiteId(value); setSelectedIds(new Set()); setRequiredWorkerCount(""); setDirty(true); }} />
 
-              {isWorkSiteMode && <div className={styles.supplierPicker}>
-                <label htmlFor="supply-request-supplier-search" style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "#6b7280" }}>Fornecedor</label>
-                <div className={styles.supplierCombobox}>
-                  <input
-                    ref={supplierInputRef}
-                    id="supply-request-supplier-search"
-                    className={`input-base ${styles.supplierInput}`}
-                    type="text"
-                    role="combobox"
-                    aria-autocomplete="list"
-                    aria-expanded={supplierMenuOpen}
-                    aria-controls="supply-request-supplier-options"
-                    aria-activedescendant={activeSupplierIndex >= 0 ? `supply-request-supplier-option-${activeSupplierIndex}` : undefined}
-                    placeholder="Digite o nome do fornecedor..."
-                    value={selectedCompany ? (selectedCompany.corporateName || selectedCompany.tradeName || `Fornecedor #${selectedCompany.id}`) : supplierSearch}
-                    onFocus={() => { if (!selectedCompany && supplierSearch.trim()) setSupplierMenuOpen(true); }}
-                    onBlur={() => setSupplierMenuOpen(false)}
-                    onChange={event => {
-                      if (selectedCompany) {
-                        setSelectedCompany(null);
-                        setSelectedIds(new Set());
-                        setRequiredWorkerCount("");
-                        setError("");
-                      }
-                      supplierSearchVersion.current += 1;
-                      setRegistrationNotice('');
-                      setSupplierSearch(event.target.value);
-                      setSupplierResults([]);
-                      setSupplierTotalPages(0);
-                      setSupplierPageNumber(1);
-                      setSupplierLoading(Boolean(event.target.value.trim()));
-                      setSupplierError("");
-                      setActiveSupplierIndex(-1);
-                      setSupplierMenuOpen(Boolean(event.target.value.trim()));
-                    }}
-                    onKeyDown={event => {
-                      if (event.key === "ArrowDown") {
-                        event.preventDefault();
-                        setSupplierMenuOpen(true);
-                        setActiveSupplierIndex(index => Math.min(index + 1, supplierResults.length - 1));
-                      } else if (event.key === "ArrowUp") {
-                        event.preventDefault();
-                        setActiveSupplierIndex(index => Math.max(index - 1, 0));
-                      } else if (event.key === "Enter" && supplierMenuOpen && activeSupplierIndex >= 0) {
-                        event.preventDefault();
-                        const company = supplierResults[activeSupplierIndex];
-                        if (company) selectSupplier(company);
-                      } else if (event.key === "Escape" && supplierMenuOpen) {
-                        event.preventDefault(); event.stopPropagation(); setSupplierMenuOpen(false);
-                      }
-                    }}
-                  />
-                  {selectedCompany && <button type="button" className={styles.supplierClear} aria-label="Limpar fornecedor selecionado" onClick={clearSupplier}>{"\u00d7"}</button>}
-                  {supplierMenuOpen && !selectedCompany && <div id="supply-request-supplier-options" className={styles.supplierOptions} role="listbox" aria-label="Fornecedores encontrados" onScroll={event => {
-                    const element = event.currentTarget;
-                    if (element.scrollHeight - element.scrollTop - element.clientHeight < 40) loadMoreSuppliers();
-                  }}>
-                    {supplierResults.map((company, index) => <button
-                      key={company.id}
-                      id={`supply-request-supplier-option-${index}`}
-                      type="button"
-                      className={styles.supplierOption}
-                      role="option"
-                      aria-selected={activeSupplierIndex === index}
-                      onMouseDown={event => event.preventDefault()}
-                      onMouseEnter={() => setActiveSupplierIndex(index)}
-                      onClick={() => selectSupplier(company)}
-                    >{company.corporateName || company.tradeName || `Fornecedor #${company.id}`}</button>)}
-                    {supplierLoading && <div className={styles.supplierStatus} role="status">Carregando fornecedores...</div>}
-                    {supplierError && <div className={`${styles.supplierStatus} ${styles.supplierError}`} role="alert">{supplierError}</div>}
-                    {!supplierLoading && !supplierError && supplierSearch.trim() && !supplierResults.length && <div className={styles.supplierStatus} role="status">Nenhum fornecedor encontrado</div>}
-                  </div>}
-                </div>
-                <button type="button" className={styles.registerSupplier} disabled={saving}
-                  onClick={() => { setSupplierMenuOpen(false); setRegistrationNotice(''); setCreatingSupplier(true); }}><Icon name="plus" size={13} />Fornecedor não encontrado? Cadastrar novo</button>
-                {registrationNotice && <p className={styles.registrationNotice} role="status">{registrationNotice}</p>}
-              </div>}
-
-              {companyType !== null && <div className={styles.supplyTypeField}>
-                <label
-                  style={{
-                    display: "block",
-                    marginBottom: 6,
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: "#6b7280",
-                  }}
-                >
-                  Tipo de fornecimento
-                </label>
-
-                {companyType === 3 ? <Select label="Tipo de fornecimento da solicitação" value={String(requestType)} options={[{ value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }]} disabled={saving} onChange={value => { setRequestType(Number(value) as SupplierType); setSelectedIds(new Set()); setDirty(true); }} /> : isWorkSiteMode ? <input
-                  className={`input-base ${styles.fixedField}`}
-                  aria-label="Tipo de fornecimento"
-                  disabled
-                  value={supplierType === 1 ? "Material" : supplierType === 2 ? "Mão de obra" : "Selecione um fornecedor"}
-                /> : <div
-                  className="input-base"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    minHeight: 38,
-                    background: "#f9fafb",
-                    color: "#374151",
-                  }}
-                >
-                  {supplierType === 1 ? "Material" : supplierType === 2 ? "Mão de obra" : "Selecione um fornecedor"}
+                {isWorkSiteMode && <div className={styles.supplierPicker}>
+                  <label htmlFor="supply-request-supplier-search" style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "#6b7280" }}>Fornecedor</label>
+                  <div className={styles.supplierCombobox}>
+                    <input
+                      ref={supplierInputRef}
+                      id="supply-request-supplier-search"
+                      className={`input-base ${styles.supplierInput}`}
+                      type="text"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded={supplierMenuOpen}
+                      aria-controls="supply-request-supplier-options"
+                      aria-activedescendant={activeSupplierIndex >= 0 ? `supply-request-supplier-option-${activeSupplierIndex}` : undefined}
+                      placeholder="Digite o nome do fornecedor..."
+                      value={selectedCompany ? (selectedCompany.corporateName || selectedCompany.tradeName || `Fornecedor #${selectedCompany.id}`) : supplierSearch}
+                      onFocus={() => { if (!selectedCompany && supplierSearch.trim()) setSupplierMenuOpen(true); }}
+                      onBlur={() => setSupplierMenuOpen(false)}
+                      onChange={event => {
+                        if (selectedCompany) {
+                          setSelectedCompany(null);
+                          setSelectedIds(new Set());
+                          setRequiredWorkerCount("");
+                          setError("");
+                        }
+                        supplierSearchVersion.current += 1;
+                        setRegistrationNotice('');
+                        setSupplierSearch(event.target.value);
+                        setSupplierResults([]);
+                        setSupplierTotalPages(0);
+                        setSupplierPageNumber(1);
+                        setSupplierLoading(Boolean(event.target.value.trim()));
+                        setSupplierError("");
+                        setActiveSupplierIndex(-1);
+                        setSupplierMenuOpen(Boolean(event.target.value.trim()));
+                      }}
+                      onKeyDown={event => {
+                        if (event.key === "ArrowDown") {
+                          event.preventDefault();
+                          setSupplierMenuOpen(true);
+                          setActiveSupplierIndex(index => Math.min(index + 1, supplierResults.length - 1));
+                        } else if (event.key === "ArrowUp") {
+                          event.preventDefault();
+                          setActiveSupplierIndex(index => Math.max(index - 1, 0));
+                        } else if (event.key === "Enter" && supplierMenuOpen && activeSupplierIndex >= 0) {
+                          event.preventDefault();
+                          const company = supplierResults[activeSupplierIndex];
+                          if (company) selectSupplier(company);
+                        } else if (event.key === "Escape" && supplierMenuOpen) {
+                          event.preventDefault(); event.stopPropagation(); setSupplierMenuOpen(false);
+                        }
+                      }}
+                    />
+                    {selectedCompany && <button type="button" className={styles.supplierClear} aria-label="Limpar fornecedor selecionado" onClick={clearSupplier}>{"\u00d7"}</button>}
+                    {supplierMenuOpen && !selectedCompany && <div id="supply-request-supplier-options" className={styles.supplierOptions} role="listbox" aria-label="Fornecedores encontrados" onScroll={event => {
+                      const element = event.currentTarget;
+                      if (element.scrollHeight - element.scrollTop - element.clientHeight < 40) loadMoreSuppliers();
+                    }}>
+                      {supplierResults.map((company, index) => <button
+                        key={company.id}
+                        id={`supply-request-supplier-option-${index}`}
+                        type="button"
+                        className={styles.supplierOption}
+                        role="option"
+                        aria-selected={activeSupplierIndex === index}
+                        onMouseDown={event => event.preventDefault()}
+                        onMouseEnter={() => setActiveSupplierIndex(index)}
+                        onClick={() => selectSupplier(company)}
+                      >{company.corporateName || company.tradeName || `Fornecedor #${company.id}`}</button>)}
+                      {supplierLoading && <div className={styles.supplierStatus} role="status">Carregando fornecedores...</div>}
+                      {supplierError && <div className={`${styles.supplierStatus} ${styles.supplierError}`} role="alert">{supplierError}</div>}
+                      {!supplierLoading && !supplierError && supplierSearch.trim() && !supplierResults.length && <div className={styles.supplierStatus} role="status">Nenhum fornecedor encontrado</div>}
+                    </div>}
+                  </div>
+                  <button type="button" className={styles.registerSupplier} disabled={saving}
+                    onClick={() => { setSupplierMenuOpen(false); setRegistrationNotice(''); setCreatingSupplier(true); }}><Icon name="plus" size={13} />Fornecedor não encontrado? Cadastrar novo</button>
+                  {registrationNotice && <p className={styles.registrationNotice} role="status">{registrationNotice}</p>}
                 </div>}
-              </div>}
 
-              {supplierType === 2 && (
-                <div>
+                {companyType !== null && <div className={styles.supplyTypeField}>
                   <label
-                    htmlFor="required-worker-count"
                     style={{
                       display: "block",
                       marginBottom: 6,
@@ -733,175 +699,209 @@ export default function CreateSupplyRequestModal(props: Props) {
                       color: "#6b7280",
                     }}
                   >
-                    Quantidade de
-                    trabalhadores
+                    Tipo de fornecimento
                   </label>
 
-                  <input
-                    id="required-worker-count"
-                    type="number"
-                    min="0"
-                    step="1"
+                  {companyType === 3 ? <Select label="Tipo de fornecimento da solicitação" value={String(requestType)} options={[{ value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }]} disabled={saving} onChange={value => { setRequestType(Number(value) as SupplierType); setSelectedIds(new Set()); setDirty(true); }} /> : isWorkSiteMode ? <input
+                    className={`input-base ${styles.fixedField}`}
+                    aria-label="Tipo de fornecimento"
+                    disabled
+                    value={supplierType === 1 ? "Material" : supplierType === 2 ? "Mão de obra" : "Selecione um fornecedor"}
+                  /> : <div
                     className="input-base"
-                    placeholder="Ex.: 10"
-                    value={
-                      requiredWorkerCount
-                    }
-                    onChange={(event) =>
-                      setRequiredWorkerCount(
-                        event.target
-                          .value,
-                      )
-                    }
-                  />
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      minHeight: 38,
+                      background: "#f9fafb",
+                      color: "#374151",
+                    }}
+                  >
+                    {supplierType === 1 ? "Material" : supplierType === 2 ? "Mão de obra" : "Selecione um fornecedor"}
+                  </div>}
+                </div>}
+
+                {supplierType === 2 && (
+                  <div>
+                    <label
+                      htmlFor="required-worker-count"
+                      style={{
+                        display: "block",
+                        marginBottom: 6,
+                        fontSize: 11.5,
+                        fontWeight: 600,
+                        color: "#6b7280",
+                      }}
+                    >
+                      Quantidade de
+                      trabalhadores
+                    </label>
+
+                    <input
+                      id="required-worker-count"
+                      type="number"
+                      min="0"
+                      step="1"
+                      className="input-base"
+                      placeholder="Ex.: 10"
+                      value={
+                        requiredWorkerCount
+                      }
+                      onChange={(event) =>
+                        setRequiredWorkerCount(
+                          event.target
+                            .value,
+                        )
+                      }
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div aria-busy={documentLoading}>
+                {documentLoading ? <section className={styles.documents} role="status" aria-label="Carregando documentos aplicáveis">
+                  <div className={styles.documentsHeader}>
+                    <div className={styles.skeletonField}>
+                      <Skeleton width={170} height={16} />
+                      <Skeleton width={230} height={12} />
+                    </div>
+                    <Skeleton width={110} height={12} />
+                  </div>
+                  <div className={styles.skeletonDocuments}>
+                    <div className={styles.skeletonField}>
+                      <Skeleton width="55%" height={14} />
+                      <Skeleton width="80%" height={12} />
+                    </div>
+                    {[0, 1, 2].map(row => <div key={row} className={styles.skeletonRow}>
+                      <Skeleton width={16} height={16} />
+                      <Skeleton width="65%" height={14} />
+                    </div>)}
+                  </div>
+                </section> : options ? <>
+                  <section className={styles.documents}>
+                    <div className={styles.documentsHeader}>
+                      <div>
+                        <div className={styles.documentsTitle}>
+                          Documentos exigidos
+                        </div>
+
+                        <div className={styles.documentsDescription}>
+                          Os documentos
+                          sugeridos já vêm
+                          selecionados.
+                        </div>
+                      </div>
+
+                      <span className={styles.documentsCount}>
+                        {selectedIds.size} de{" "}
+                        {totalDocuments}{" "}
+                        selecionado(s)
+                      </span>
+                    </div>
+
+                    {totalDocuments === 0 && <p className={styles.documentsDescription}>Nenhum documento disponível para esta solicitação.</p>}
+                    <div className={styles.documentList}>
+                      <DocumentGroup
+                        title="Habilitação da empresa"
+                        description="Documentos de cadastro inicial da empresa."
+                        items={
+                          options.companyOnboarding
+                        }
+                        selectedIds={
+                          selectedIds
+                        }
+                        onToggle={
+                          toggleDocument
+                        }
+                      />
+
+                      <DocumentGroup
+                        title="Documentos de medição da empresa"
+                        description="Documentos exigidos a cada período de medição desta solicitação."
+                        items={
+                          options.companyRecurring
+                        }
+                        selectedIds={
+                          selectedIds
+                        }
+                        onToggle={
+                          toggleDocument
+                        }
+                      />
+
+                      <DocumentGroup
+                        title="Documentos de medição dos trabalhadores"
+                        description="Documentos exigidos dos trabalhadores a cada período de medição."
+                        items={
+                          options.workerOnboarding
+                        }
+                        selectedIds={
+                          selectedIds
+                        }
+                        onToggle={
+                          toggleDocument
+                        }
+                      />
+
+                      <DocumentGroup
+                        title="Documentos de medição dos trabalhadores"
+                        description="Documentos periódicos dos trabalhadores."
+                        items={
+                          options.workerRecurring
+                        }
+                        selectedIds={
+                          selectedIds
+                        }
+                        onToggle={
+                          toggleDocument
+                        }
+                      />
+                    </div>
+                  </section>
+                </> : documentState?.error ? <p role="alert" className={styles.optionsError}>
+                  {documentState.error instanceof Error ? documentState.error.message : "Não foi possível carregar os documentos."}
+                </p> : null}
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  style={{
+                    marginTop: 16,
+                    padding: 12,
+                    borderRadius: 8,
+                    background:
+                      "#fff7f7",
+                    color: "#b91c1c",
+                    fontSize: 12.5,
+                  }}
+                >
+                  {error}
                 </div>
               )}
+
+
+            </>
+          ) : (
+            <div
+              role="alert"
+              style={{
+                padding: 16,
+                borderRadius: 10,
+                background: "#fff7f7",
+                color: "#b91c1c",
+              }}
+            >
+              {error || (loadError instanceof Error ? loadError.message : "Não foi possível carregar os dados.")}
             </div>
-
-            <div aria-busy={documentLoading}>
-            {documentLoading ? <section className={styles.documents} role="status" aria-label="Carregando documentos aplicáveis">
-              <div className={styles.documentsHeader}>
-                <div className={styles.skeletonField}>
-                  <Skeleton width={170} height={16} />
-                  <Skeleton width={230} height={12} />
-                </div>
-                <Skeleton width={110} height={12} />
-              </div>
-              <div className={styles.skeletonDocuments}>
-                <div className={styles.skeletonField}>
-                  <Skeleton width="55%" height={14} />
-                  <Skeleton width="80%" height={12} />
-                </div>
-                {[0, 1, 2].map(row => <div key={row} className={styles.skeletonRow}>
-                  <Skeleton width={16} height={16} />
-                  <Skeleton width="65%" height={14} />
-                </div>)}
-              </div>
-            </section> : options ? <>
-            <section className={styles.documents}>
-            <div className={styles.documentsHeader}>
-              <div>
-                <div className={styles.documentsTitle}>
-                  Documentos exigidos
-                </div>
-
-                <div className={styles.documentsDescription}>
-                  Os documentos
-                  sugeridos já vêm
-                  selecionados.
-                </div>
-              </div>
-
-              <span className={styles.documentsCount}>
-                {selectedIds.size} de{" "}
-                {totalDocuments}{" "}
-                selecionado(s)
-              </span>
-            </div>
-
-            {totalDocuments === 0 && <p className={styles.documentsDescription}>Nenhum documento disponível para esta solicitação.</p>}
-            <div className={styles.documentList}>
-              <DocumentGroup
-                title="Habilitação da empresa"
-                description="Documentos de cadastro inicial da empresa."
-                items={
-                  options.companyOnboarding
-                }
-                selectedIds={
-                  selectedIds
-                }
-                onToggle={
-                  toggleDocument
-                }
-              />
-
-              <DocumentGroup
-                title="Documentos recorrentes da empresa"
-                description="Documentos periódicos exigidos nesta solicitação."
-                items={
-                  options.companyRecurring
-                }
-                selectedIds={
-                  selectedIds
-                }
-                onToggle={
-                  toggleDocument
-                }
-              />
-
-              <DocumentGroup
-                title="Habilitação dos trabalhadores"
-                description="Documentos de cadastro dos trabalhadores."
-                items={
-                  options.workerOnboarding
-                }
-                selectedIds={
-                  selectedIds
-                }
-                onToggle={
-                  toggleDocument
-                }
-              />
-
-              <DocumentGroup
-                title="Documentos recorrentes dos trabalhadores"
-                description="Documentos periódicos dos trabalhadores."
-                items={
-                  options.workerRecurring
-                }
-                selectedIds={
-                  selectedIds
-                }
-                onToggle={
-                  toggleDocument
-                }
-              />
-            </div>
-            </section>
-            </> : documentState?.error ? <p role="alert" className={styles.optionsError}>
-              {documentState.error instanceof Error ? documentState.error.message : "Não foi possível carregar os documentos."}
-            </p> : null}
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                style={{
-                  marginTop: 16,
-                  padding: 12,
-                  borderRadius: 8,
-                  background:
-                    "#fff7f7",
-                  color: "#b91c1c",
-                  fontSize: 12.5,
-                }}
-              >
-                {error}
-              </div>
-            )}
-
-
-          </>
-        ) : (
-          <div
-            role="alert"
-            style={{
-              padding: 16,
-              borderRadius: 10,
-              background: "#fff7f7",
-              color: "#b91c1c",
-            }}
-          >
-            {error || (loadError instanceof Error ? loadError.message : "Não foi possível carregar os dados.")}
-          </div>
-        )}
-      </div>
-      <footer className={styles.footer}>
-        <button type="button" className="btn btn-secondary btn-return" onClick={onClose} disabled={saving}>Cancelar</button>
-        <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={saving || !workSiteId || !companyId || !supplierType || !options || documentLoading}>
-          {saving ? "Criando..." : "Criar solicita\u00e7\u00e3o"}
-        </button>
-      </footer>
+          )}
+        </div>
+        <footer className={styles.footer}>
+          <button type="button" className="btn btn-secondary btn-return" onClick={onClose} disabled={saving}>Cancelar</button>
+          <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={saving || !workSiteId || !companyId || !supplierType || !options || documentLoading}>
+            {saving ? "Criando..." : "Criar solicita\u00e7\u00e3o"}
+          </button>
+        </footer>
       </div>
     </ModalSurface>
   );

@@ -467,169 +467,169 @@ export default function SupplyRequestDocumentsModal({
         </div>
 
         <div className={styles.body} aria-busy={loading}>
-        {loading ? (
-          <div role="status" aria-label="Carregando documentos exigidos" className={styles.skeleton}>
-            <Skeleton width="100%" height={46} borderRadius={10} />
-            {[0, 1].map(section => <div key={section} className={styles.skeletonSection}>
-              <div className={styles.skeletonHeading}>
-                <Skeleton width="55%" height={16} />
-                <Skeleton width="80%" height={12} />
-              </div>
-              {[0, 1, 2].map(row => <div key={row} className={styles.skeletonRow}>
-                <Skeleton width={16} height={16} />
-                <div className={styles.skeletonText}>
-                  <Skeleton width="70%" height={14} />
-                  <Skeleton width="35%" height={11} />
+          {loading ? (
+            <div role="status" aria-label="Carregando documentos exigidos" className={styles.skeleton}>
+              <Skeleton width="100%" height={46} borderRadius={10} />
+              {[0, 1].map(section => <div key={section} className={styles.skeletonSection}>
+                <div className={styles.skeletonHeading}>
+                  <Skeleton width="55%" height={16} />
+                  <Skeleton width="80%" height={12} />
                 </div>
+                {[0, 1, 2].map(row => <div key={row} className={styles.skeletonRow}>
+                  <Skeleton width={16} height={16} />
+                  <div className={styles.skeletonText}>
+                    <Skeleton width="70%" height={14} />
+                    <Skeleton width="35%" height={11} />
+                  </div>
+                </div>)}
               </div>)}
-            </div>)}
-          </div>
-        ) : error && !options ? (
-          <div
-            role="alert"
-            style={{
-              padding: 16,
-              borderRadius: 10,
-              background: "#fff7f7",
-              color: "#b91c1c",
-            }}
-          >
-            {error}
-          </div>
-        ) : options ? (
-          <>
+            </div>
+          ) : error && !options ? (
             <div
+              role="alert"
               style={{
-                display: "flex",
-                justifyContent:
-                  "space-between",
-                gap: 16,
-                marginBottom: 16,
-                padding: 14,
+                padding: 16,
                 borderRadius: 10,
-                background: "#f9fafb",
-                fontSize: 12.5,
+                background: "#fff7f7",
+                color: "#b91c1c",
               }}
             >
-              <span>
-                <strong>
-                  {totalSelected}
-                </strong>{" "}
-                selecionado(s)
-              </span>
-
-              <span
-                style={{
-                  color: "#6b7280",
-                }}
-              >
-                {totalAvailable}{" "}
-                documento(s)
-                disponível(is)
-              </span>
+              {error}
             </div>
-
-            {totalAvailable === 0 && <p className={styles.empty}>Nenhum documento disponível para esta solicitação.</p>}
-            <div className={styles.sections}>
-              <DocumentSection
-                disabled={saving}
-                title="Habilitação da empresa"
-                description="Documentos de cadastro inicial da empresa."
-                items={
-                  options.companyOnboarding
-                }
-                selectedIds={
-                  selectedIds
-                }
-                onToggle={
-                  toggleDocument
-                }
-              />
-
-              <DocumentSection
-                disabled={saving}
-                title="Documentos recorrentes da empresa"
-                description="Documentos exigidos periodicamente para esta solicitação."
-                items={
-                  options.companyRecurring
-                }
-                selectedIds={
-                  selectedIds
-                }
-                onToggle={
-                  toggleDocument
-                }
-              />
-
-              <DocumentSection
-                disabled={saving}
-                title="Habilitação dos trabalhadores"
-                description="Documentos iniciais exigidos dos trabalhadores vinculados."
-                items={
-                  options.workerOnboarding
-                }
-                selectedIds={
-                  selectedIds
-                }
-                onToggle={
-                  toggleDocument
-                }
-              />
-
-              <DocumentSection
-                disabled={saving}
-                title="Documentos recorrentes dos trabalhadores"
-                description="Documentos periódicos exigidos dos trabalhadores."
-                items={
-                  options.workerRecurring
-                }
-                selectedIds={
-                  selectedIds
-                }
-                onToggle={
-                  toggleDocument
-                }
-              />
-            </div>
-
-            {error && (
+          ) : options ? (
+            <>
               <div
-                role="alert"
                 style={{
-                  marginTop: 16,
-                  color: "#b91c1c",
+                  display: "flex",
+                  justifyContent:
+                    "space-between",
+                  gap: 16,
+                  marginBottom: 16,
+                  padding: 14,
+                  borderRadius: 10,
+                  background: "#f9fafb",
                   fontSize: 12.5,
                 }}
               >
-                {error}
-              </div>
-            )}
+                <span>
+                  <strong>
+                    {totalSelected}
+                  </strong>{" "}
+                  selecionado(s)
+                </span>
 
-          </>
-        ) : null}
+                <span
+                  style={{
+                    color: "#6b7280",
+                  }}
+                >
+                  {totalAvailable}{" "}
+                  documento(s)
+                  disponível(is)
+                </span>
+              </div>
+
+              {totalAvailable === 0 && <p className={styles.empty}>Nenhum documento disponível para esta solicitação.</p>}
+              <div className={styles.sections}>
+                <DocumentSection
+                  disabled={saving}
+                  title="Habilitação da empresa"
+                  description="Documentos de cadastro inicial da empresa."
+                  items={
+                    options.companyOnboarding
+                  }
+                  selectedIds={
+                    selectedIds
+                  }
+                  onToggle={
+                    toggleDocument
+                  }
+                />
+
+                <DocumentSection
+                  disabled={saving}
+                  title="Documentos de medição da empresa"
+                  description="Documentos exigidos a cada período de medição desta solicitação."
+                  items={
+                    options.companyRecurring
+                  }
+                  selectedIds={
+                    selectedIds
+                  }
+                  onToggle={
+                    toggleDocument
+                  }
+                />
+
+                <DocumentSection
+                  disabled={saving}
+                  title="Documentos de medição dos trabalhadores"
+                  description="Documentos exigidos dos trabalhadores a cada período de medição."
+                  items={
+                    options.workerOnboarding
+                  }
+                  selectedIds={
+                    selectedIds
+                  }
+                  onToggle={
+                    toggleDocument
+                  }
+                />
+
+                <DocumentSection
+                  disabled={saving}
+                  title="Documentos de medição dos trabalhadores"
+                  description="Documentos periódicos exigidos dos trabalhadores."
+                  items={
+                    options.workerRecurring
+                  }
+                  selectedIds={
+                    selectedIds
+                  }
+                  onToggle={
+                    toggleDocument
+                  }
+                />
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  style={{
+                    marginTop: 16,
+                    color: "#b91c1c",
+                    fontSize: 12.5,
+                  }}
+                >
+                  {error}
+                </div>
+              )}
+
+            </>
+          ) : null}
         </div>
 
         {!loading && options && <div className={styles.footer}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-return"
-                onClick={onClose}
-                disabled={saving}
-              >
-                Cancelar
-              </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-return"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancelar
+          </button>
 
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleSave}
-                disabled={saving}
-              >
-                {saving
-                  ? "Salvando..."
-                  : "Salvar documentos"}
-              </button>
-            </div>}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving
+              ? "Salvando..."
+              : "Salvar documentos"}
+          </button>
+        </div>}
       </div>
     </ModalSurface>
   );

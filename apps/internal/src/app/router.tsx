@@ -151,7 +151,7 @@ export default function AppRouter() {
     'supplier-details': { title: 'Detalhes do Fornecedor' },
     'document-analysis': { title: hasWorkSiteContext || hasCompanyContext ? 'Análise de Documentos' : 'Análise de Documento', subtitle: hasWorkSiteContext || hasCompanyContext ? 'Documentos relacionados a esta obra' : 'Consultar e analisar documentos enviados' },
     expirations: { title: 'Vencimentos', subtitle: 'Controle de validade dos documentos' },
-    boletim: { title: 'Boletim de Pagamento', subtitle: 'Renovação periódica | Regra Petrolina (quinzenal)' },
+    boletim: { title: 'Boletim de Pagamento', subtitle: 'Envio de documentação | Regra Petrolina (quinzenal)' },
     'autorizacao-excepcional': { title: 'Autorizações Excepcionais', subtitle: 'Autorização temporária para fornecedores com documentação irregular' },
     'recebimento-material': { title: 'Recebimento de Material', subtitle: 'Registro de materiais recebidos de fornecedores' },
     notifications: { title: 'Notificações' }, history: { title: 'Histórico de Ações', subtitle: 'Rastreabilidade completa de todas as atividades do sistema' },
