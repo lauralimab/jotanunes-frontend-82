@@ -1,4 +1,7 @@
-﻿export const documentCategories = [{ value: "1", label: "Cadastro inicial" }, { value: "2", label: "Recorrente" }];
+﻿export const documentCategories = [
+  { value: "1", label: "Cadastro inicial" },
+  { value: "2", label: "Medição" },
+];
 export const documentSubjects = [{ value: "1", label: "Empresa" }, { value: "2", label: "Funcionário" }];
 export const documentApplicabilities = [{ value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }, { value: "3", label: "Material e mão de obra" }];
 export function optionLabel(options: { value: string; label: string }[], value: number, fallback?: string) {

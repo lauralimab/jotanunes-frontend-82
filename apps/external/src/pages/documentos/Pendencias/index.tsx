@@ -241,7 +241,7 @@ function createCompanyRecurringItem(
       checklist.periodEnd,
 
     context:
-      "Documento recorrente da empresa",
+      "Documento de medição da empresa"
   };
 }
 
@@ -278,7 +278,7 @@ function createWorkerRecurringItem(
       checklist.periodEnd,
 
     context:
-      "Documento recorrente do trabalhador",
+      "Documento de medição do trabalhador"
   };
 }
 

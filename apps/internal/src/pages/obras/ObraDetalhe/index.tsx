@@ -74,7 +74,7 @@ export default function ObraDetalhePage({ workSiteId, onBack, onOpenSupplier, on
             <h3 className={styles.sectionTitle}><span className={styles.sectionIcon} aria-hidden="true"><Icon name="crane" size={16} /></span>Informações da obra</h3>
             <dl className={styles.detailFields}>
               <div><dt className={styles.detailLabel}>Código / identificador</dt><dd className={styles.detailValue}><Skeleton loading={loading} width={80} height={17}>{workSite ? `#${workSite.id}` : ""}</Skeleton></dd></div>
-              <div><dt className={styles.detailLabel}>Período de renovação</dt><dd className={styles.detailValue}><Skeleton loading={loading} width={100} height={17}>{workSite ? `${workSite.renewalPeriodDays} dia(s)` : ""}</Skeleton></dd></div>
+              <div><dt className={styles.detailLabel}>Período de envio de documentação</dt><dd className={styles.detailValue}><Skeleton loading={loading} width={100} height={17}>{workSite ? `${workSite.renewalPeriodDays} dia(s)` : ""}</Skeleton></dd></div>
             </dl>
           </section>
 
