@@ -1,3 +1,4 @@
+import { DocumentSubmissionInfo } from "../../../../shared/components/SubmissionWindowInfo";
 import PendencyHistorySkeleton from "./PendencyHistorySkeleton";
 import {
   useEffect,
@@ -645,6 +646,8 @@ export default function PendencyHistoryModal({
                             </div>
                           </div>
                         )}
+
+                      <DocumentSubmissionInfo document={document} showPeriod={false} />
 
                       {document.expirationDate && (
                         <div>

@@ -13,6 +13,7 @@ import {
 
 import Icon from "../../../../shared/components/Icon";
 import StatusBadge from "../../../../shared/components/StatusBadge";
+import { DocumentSubmissionInfo } from "../../../../shared/components/SubmissionWindowInfo";
 
 import DocumentoArquivoAcoes
   from "./DocumentoArquivoAcoes";
@@ -422,6 +423,7 @@ function HistoryModal({
                         document.uploadedByName
                       }
                     </div>
+                    <DocumentSubmissionInfo document={document} />
                   </div>
 
                   <DocumentoArquivoAcoes
@@ -649,6 +651,8 @@ function DocumentCard({
           </div>
         ))}
       </div>
+
+      <DocumentSubmissionInfo document={document} />
 
       {/* OBRA VINCULADA */}
       {document.workSiteName && (

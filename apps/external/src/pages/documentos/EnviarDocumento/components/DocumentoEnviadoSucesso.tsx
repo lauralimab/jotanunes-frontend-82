@@ -1,14 +1,18 @@
 import Icon from "../../../../shared/components/Icon";
+import type { Document as SupplierDocument } from "../../../../shared/types/documents";
+import { DocumentSubmissionInfo } from "../../../../shared/components/SubmissionWindowInfo";
 
 type DocumentoEnviadoSucessoProps = {
   onSendAnother: () => void;
 
   actionLabel?: string;
+  document?: SupplierDocument | null;
 };
 
 export default function DocumentoEnviadoSucesso({
   onSendAnother,
   actionLabel = "Enviar outro",
+  document,
 }: DocumentoEnviadoSucessoProps) {
   return (
     <div
@@ -61,6 +65,8 @@ export default function DocumentoEnviadoSucesso({
         </strong>{" "}
         — documento recebido e aguardando análise pela equipe Jotanunes.
       </p>
+
+      {document && <div style={{ maxWidth: 420, margin: "16px auto", textAlign: "left" }}><DocumentSubmissionInfo document={document} /></div>}
 
       <button
         className="btn btn-primary"

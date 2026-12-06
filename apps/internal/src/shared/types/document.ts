@@ -18,6 +18,9 @@ export interface Document {
   contentType: string | null;
   referencePeriodStart: string | null;
   referencePeriodEnd: string | null;
+  submissionWindowStart?: string | null;
+  submissionWindowEnd?: string | null;
+  submittedLate?: boolean | null;
   expirationDate: string | null;
   expirationDateForReview: string | null;
   expirationDateReviewedAt: string | null;

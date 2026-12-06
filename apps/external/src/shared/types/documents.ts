@@ -46,6 +46,10 @@ export type Document = {
     | string
     | null;
 
+  submissionWindowStart?: string | null;
+  submissionWindowEnd?: string | null;
+  submittedLate?: boolean | null;
+
   status: DocumentStatus;
 
   statusDescription: string;
