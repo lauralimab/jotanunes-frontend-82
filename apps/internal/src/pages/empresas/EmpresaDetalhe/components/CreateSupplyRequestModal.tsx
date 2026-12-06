@@ -2,7 +2,10 @@ import { useConfirmation } from '../../../../shared/components/confirmationConte
 import RequestWorkSiteCombobox from './RequestWorkSiteCombobox';
 import Icon from '../../../../shared/components/Icon';
 import Skeleton from '../../../../shared/components/Skeleton';
-import { validateSupplyRequestDraft } from "../../../../shared/domain/supplyRequestDraft";
+import {
+  validateSupplyRequestDraft,
+  getInitialDocumentSelection,
+} from "../../../../shared/domain/supplyRequestDraft";
 import { useWorkSite } from "../../../../app/workSite/context";
 import {
   useCallback,
@@ -326,7 +329,11 @@ export default function CreateSupplyRequestModal(props: Props) {
         if (restored?.companyId === companyId) {
           setSelectedIds(new Set(allItems.filter(item => restored.ids.has(item.documentTypeId)).map(item => item.documentTypeId)));
           restoredDocumentSelection.current = null;
-        } else setSelectedIds(new Set(allItems.filter(item => item.selected).map(item => item.documentTypeId)));
+        } else {
+          setSelectedIds(
+            getInitialDocumentSelection(options),
+          );
+        }
       })
       .catch(cause => { if (active) setDocumentResult({ key: documentKey, error: cause }); });
     return () => { active = false; controller.abort(); };
@@ -459,6 +466,7 @@ export default function CreateSupplyRequestModal(props: Props) {
   function toggleDocument(
     documentTypeId: number,
   ) {
+    setDirty(true);
     setSelectedIds(
       (current) => {
         const next =
@@ -786,9 +794,9 @@ export default function CreateSupplyRequestModal(props: Props) {
                         </div>
 
                         <div className={styles.documentsDescription}>
-                          Os documentos
-                          sugeridos já vêm
-                          selecionados.
+                          Os documentos aplicáveis são selecionados
+                          automaticamente. Documentos condicionais
+                          podem ser adicionados conforme a necessidade.
                         </div>
                       </div>
 
