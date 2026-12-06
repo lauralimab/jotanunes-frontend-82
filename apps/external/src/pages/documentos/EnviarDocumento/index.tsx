@@ -1,4 +1,5 @@
 import Skeleton from "../../../shared/components/Skeleton";
+import type { Document as SupplierDocument } from "../../../shared/types/documents";
 import {
   useEffect,
   useState,
@@ -360,6 +361,8 @@ export default function EnviarDocumentoPage({
     setSent,
   ] =
     useState(false);
+
+  const [sentDocument, setSentDocument] = useState<SupplierDocument | null>(null);
 
   const contextKey = JSON.stringify([isPendingContext, contextDocumentTypeId, contextSupplyRequestId, contextWorkerId]);
   const [previousContextKey, setPreviousContextKey] = useState(contextKey);
@@ -735,6 +738,7 @@ export default function EnviarDocumentoPage({
 
   function handleSendAnother() {
     setSent(false);
+    setSentDocument(null);
     setFile(null);
     setDocumentTypeId("");
     setSupplyRequestId("");
@@ -877,7 +881,7 @@ export default function EnviarDocumentoPage({
       setIsSending(true);
       setSendError("");
 
-      await uploadDocument(
+      const uploadedDocument = await uploadDocument(
         accessToken,
         {
           documentTypeId:
@@ -916,6 +920,7 @@ export default function EnviarDocumentoPage({
         },
       );
 
+      setSentDocument(uploadedDocument);
       setSent(true);
     } catch (error) {
       setSendError(
@@ -970,6 +975,7 @@ export default function EnviarDocumentoPage({
         >
           {sent ? (
             <DocumentoEnviadoSucesso
+              document={sentDocument}
               actionLabel={
                 isPendingContext
                   ? "Voltar para pendências"

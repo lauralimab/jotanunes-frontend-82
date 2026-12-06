@@ -1,4 +1,5 @@
 import PendenciasSkeleton from "./components/PendenciasSkeleton";
+import { SubmissionWindowNotice } from "../../../shared/components/SubmissionWindowInfo";
 import {
   useEffect,
   useMemo,
@@ -2115,7 +2116,7 @@ export default function PendenciasPage({
                                   "#475569",
                               }}
                             >
-                              Período:{" "}
+                              Período de medição:{" "}
                               {formatDate(
                                 checklist.periodStart,
                               )}
@@ -2209,6 +2210,8 @@ export default function PendenciasPage({
                           </div>
                         </div>
                       </div>
+
+                      {totalRecurring > 0 && <SubmissionWindowNotice checklist={checklist} />}
 
                       {pendingTotal ===
                       0 ? (

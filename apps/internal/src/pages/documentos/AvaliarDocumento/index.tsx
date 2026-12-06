@@ -36,6 +36,11 @@ import { getWorkSite } from "../../../shared/api/worksite";
 import { getCompany } from "../../../shared/api/company";
 
 // FORMATAÇÃO DE DATAS
+function formatDateOnlyRange(start?: string | null, end?: string | null): string | null {
+  if (!start || !end || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return null;
+  return `${start.split('-').reverse().join('/')} a ${end.split('-').reverse().join('/')}`;
+}
+
 function formatDate(value: string | null | undefined): string {
   if (!value) return "Não informada";
 
@@ -617,6 +622,9 @@ export default function AvaliarDocumentoPage({
                   {label:'Enviado em',value:formatDate(doc.createdAt),icon:'calendar'},
                   {label:'Validade',value:formatDate(doc.expirationDate),icon:'calendar'},
                 ].map(item => <div key={item.label}><dt><Icon name={item.icon} size={13} />{item.label}</dt><dd>{item.value || 'Não informado'}</dd></div>)}
+                 {formatDateOnlyRange(doc.referencePeriodStart, doc.referencePeriodEnd) && <div><dt><Icon name="calendar" size={13} />Período de medição</dt><dd>{formatDateOnlyRange(doc.referencePeriodStart, doc.referencePeriodEnd)}</dd></div>}
+                 {formatDateOnlyRange(doc.submissionWindowStart, doc.submissionWindowEnd) && <div><dt><Icon name="calendar" size={13} />Janela de envio</dt><dd>{formatDateOnlyRange(doc.submissionWindowStart, doc.submissionWindowEnd)}</dd></div>}
+                 {typeof doc.submittedLate === 'boolean' && <div><dt><Icon name="clock" size={13} />Prazo de envio</dt><dd style={{ color: doc.submittedLate ? '#b45309' : '#15803d', fontWeight: 600 }}>{doc.submittedLate ? 'Enviado com atraso' : 'Enviado sem atraso'}</dd></div>}
                 <div><dt><Icon name="info" size={13} />Status</dt><dd><StatusBadge status={finalStatus} /></dd></div>
               </dl>
             </section>

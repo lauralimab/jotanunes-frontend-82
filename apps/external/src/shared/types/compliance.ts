@@ -81,6 +81,13 @@ export type ComplianceChecklist = {
   periodStart: string;
   periodEnd: string;
 
+  submissionWindowStart?: string;
+  submissionWindowEnd?: string;
+  submissionWindowStatus?: 1 | 2 | 3;
+  submissionWindowStatusDescription?: string;
+  nextSubmissionWindowStart?: string;
+  nextSubmissionWindowEnd?: string;
+
   requiredWorkerCount:
     | number
     | null;

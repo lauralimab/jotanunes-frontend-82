@@ -42,7 +42,7 @@ export default function DocumentTable(props: Props) {
             <td title={item.documentTypeName || 'Documento'}>{item.documentTypeName || 'Documento'}</td>
             <td title={item.companyCorporateName || 'Não informado'}>{item.companyCorporateName || 'Não informado'}</td>
             <td title={item.workSiteName || 'Não informada'}>{item.workSiteName || 'Não informada'}</td>
-            <td><StatusBadge status={item.status === 1 ? 'pending' : item.status === 2 ? 'approved' : item.status === 3 ? 'rejected' : 'Situação desconhecida'} /></td>
+            <td><StatusBadge status={item.status === 1 ? 'pending' : item.status === 2 ? 'approved' : item.status === 3 ? 'rejected' : 'Situação desconhecida'} />{item.submittedLate === true && <div style={{ color: '#b45309', fontSize: 11.5, fontWeight: 600, marginTop: 4 }}>Enviado com atraso</div>}</td>
             <td><button type="button" className="btn btn-secondary btn-sm btn-md" onClick={() => props.onSelect(item.id)}><Icon name="eye" size={14} />{item.status === 2 || item.status === 3 ? 'Visualizar' : 'Analisar'}</button></td>
           </tr>)}{!props.loading && props.documents.length === 0 && <tr><td colSpan={5}>Nenhum documento encontrado.</td></tr>}</tbody>
         </table>
