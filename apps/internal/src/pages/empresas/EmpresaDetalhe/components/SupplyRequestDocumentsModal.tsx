@@ -563,8 +563,8 @@ export default function SupplyRequestDocumentsModal({
 
                 <DocumentSection
                   disabled={saving}
-                  title="Documentos de medição dos trabalhadores"
-                  description="Documentos exigidos dos trabalhadores a cada período de medição."
+                  title="Habilitação dos trabalhadores"
+                  description="Documentos de cadastro inicial dos trabalhadores."
                   items={
                     options.workerOnboarding
                   }
