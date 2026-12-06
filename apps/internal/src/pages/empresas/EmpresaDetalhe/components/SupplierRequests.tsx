@@ -16,6 +16,10 @@ import Skeleton from "../../../../shared/components/Skeleton";
 import SupplyRequestDocumentsModal
   from "./SupplyRequestDocumentsModal";
 
+import {
+  formatSupplyRequestPeriod,
+} from "../../../../shared/domain/supplyRequestDraft";
+
 import CreateSupplyRequestModal
   from "./CreateSupplyRequestModal";
 
@@ -428,6 +432,31 @@ export default function SupplierRequests({
                             : request.supplierTypeDescription}
                       </div>
                     </div>
+
+                    {request.supplierType === 2 && (
+                      <div>
+                        <span
+                          style={{
+                            color: "#64748b",
+                          }}
+                        >
+                          Período de prestação de serviço
+                        </span>
+
+                        <div
+                          style={{
+                            marginTop: 4,
+                            fontWeight: 600,
+                            color: "#374151",
+                          }}
+                        >
+                          {formatSupplyRequestPeriod(
+                            request.startDate,
+                            request.endDate,
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     {pendingDocuments >
                       0 && (

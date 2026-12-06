@@ -19,68 +19,72 @@ export type DocumentOption = {
 
   isConditional: boolean;
   conditionDescription:
-    | string
-    | null;
+  | string
+  | null;
 
   selected: boolean;
   suggested: boolean;
 
   companyAlreadyHas: boolean;
   companyStatus:
-    ChecklistItemStatus;
+  ChecklistItemStatus;
 
   companyDocumentId:
-    | number
-    | null;
+  | number
+  | null;
 
   companyDocumentExpirationDate:
-    | string
-    | null;
+  | string
+  | null;
 };
 
 export type DocumentOptions = {
   supplyRequestId:
-    | number
-    | null;
+  | number
+  | null;
 
   companyId: number;
 
   companyCorporateName:
-    string;
+  string;
 
   supplierType:
-    SupplierType;
+  SupplierType;
 
   companyOnboarding:
-    DocumentOption[];
+  DocumentOption[];
 
   companyRecurring:
-    DocumentOption[];
+  DocumentOption[];
 
   workerOnboarding:
-    DocumentOption[];
+  DocumentOption[];
 
   workerRecurring:
-    DocumentOption[];
+  DocumentOption[];
 };
 
 export type SupplyRequestCreateRequest = {
   companyId: number;
   workSiteId: number;
   supplierType:
-    SupplierType;
+  SupplierType;
 
   requiredWorkerCount?:
-    | number
-    | null;
+  | number
+  | null;
+
+  startDate?: string | null;
+  endDate?: string | null;
+
 
   requiredDocumentTypeIds:
-    number[];
+  number[];
 };
 
 export type SupplyRequestDocumentsUpdateRequest = {
   documentTypeIds:
-    number[];
+  number[];
 };
 
 export type SupplyRequestStatus =
@@ -98,8 +102,8 @@ export type SupplyRequestPending = {
   missingOnboardingCount: number;
   missingRecurringCompanyCount: number;
   requiredWorkerCount:
-    | number
-    | null;
+  | number
+  | null;
   workersUpToDate: number;
 };
 
@@ -115,24 +119,26 @@ export type SupplyRequest = {
   workSiteName: string;
 
   renewalPeriodDays: number;
+  startDate: string | null;
+  endDate: string | null;
 
   supplierType: SupplierType;
   supplierTypeDescription: string;
 
   requiredWorkerCount:
-    | number
-    | null;
+  | number
+  | null;
 
   status: SupplyRequestStatus;
   statusDescription: string;
 
   closedAt:
-    | string
-    | null;
+  | string
+  | null;
 
   pending:
-    | SupplyRequestPending
-    | null;
+  | SupplyRequestPending
+  | null;
 
   createdAt: string;
   updatedAt: string;
