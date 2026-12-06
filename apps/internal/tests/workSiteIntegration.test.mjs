@@ -13,7 +13,15 @@ const invalid = error => error.kind === 'invalid-response';
 const pending = { missingOnboardingCount: 0, missingRecurringCompanyCount: 0, requiredWorkerCount: null, workersUpToDate: 0 };
 const request = (id, status, fields = {}) => ({ id, status, pending: null, ...fields });
 const options = { supplyRequestId: null, companyId: 10, supplierType: 2, companyOnboarding: [{ documentTypeId: 7 }], companyRecurring: [], workerOnboarding: [], workerRecurring: [] };
-const payload = { companyId: 10, workSiteId: 1, supplierType: 2, requiredWorkerCount: 2, requiredDocumentTypeIds: [7] };
+const payload = {
+  companyId: 10,
+  workSiteId: 1,
+  supplierType: 2,
+  requiredWorkerCount: 2,
+  startDate: '2027-01-01',
+  endDate: '2027-12-31',
+  requiredDocumentTypeIds: [7],
+};
 
 test('dashboard: unique document IDs, numeric decision status independent of automated analysis', () => {
   assert.deepEqual(api.summarizeDocuments([{ id: 1, status: 1, analysis: { status: 2, verdict: 1 } }, { id: 1, status: 1 }, { id: 2, status: 3 }, { id: 3, status: 2 }]), { pending: 1, rejected: 1 });
@@ -146,4 +154,80 @@ test('rapid A-B-C: late success and late failure cannot replace C', async () => 
   pending.get(3).resolve('C'); assert.deepEqual(await c, { workSiteId: 3, data: 'C' });
   pending.get(1).resolve('A'); pending.get(2).reject(new Error('old error'));
   assert.equal(await a, null); assert.equal(await b, null);
+});
+
+test('new request: manpower requires both dates', () => {
+  assert.throws(
+    () => api.validateSupplyRequestDraft(
+      { ...payload, startDate: null },
+      options,
+    ),
+    invalid,
+  );
+
+  assert.throws(
+    () => api.validateSupplyRequestDraft(
+      { ...payload, endDate: null },
+      options,
+    ),
+    invalid,
+  );
+});
+
+test('new request: rejects reversed dates', () => {
+  assert.throws(
+    () => api.validateSupplyRequestDraft(
+      {
+        ...payload,
+        startDate: '2027-12-31',
+        endDate: '2027-01-01',
+      },
+      options,
+    ),
+    invalid,
+  );
+});
+
+test('new request: rejects invalid calendar dates', () => {
+  assert.throws(
+    () => api.validateSupplyRequestDraft(
+      {
+        ...payload,
+        startDate: '2027-02-30',
+      },
+      options,
+    ),
+    invalid,
+  );
+});
+
+test('new request: material does not require dates', () => {
+  const material = {
+    ...payload,
+    supplierType: 1,
+    requiredWorkerCount: null,
+    startDate: null,
+    endDate: null,
+  };
+
+  const result = api.validateSupplyRequestDraft(
+    material,
+    { ...options, supplierType: 1 },
+  );
+
+  assert.equal(result.supplierType, 1);
+});
+
+test('new request: material rejects service dates', () => {
+  assert.throws(
+    () => api.validateSupplyRequestDraft(
+      {
+        ...payload,
+        supplierType: 1,
+        requiredWorkerCount: null,
+      },
+      { ...options, supplierType: 1 },
+    ),
+    invalid,
+  );
 });

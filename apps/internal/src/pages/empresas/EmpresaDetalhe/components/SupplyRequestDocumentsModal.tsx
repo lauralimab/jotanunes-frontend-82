@@ -19,6 +19,8 @@ import type {
   SupplyRequest,
 } from "../../../../shared/types/supplyRequest";
 
+import { formatSupplyRequestPeriod } from "../../../../shared/domain/supplyRequestDraft";
+
 import ModalSurface from "../../../../shared/components/ModalSurface";
 import Icon from "../../../../shared/components/Icon";
 import Skeleton from "../../../../shared/components/Skeleton";
@@ -453,6 +455,22 @@ export default function SupplyRequestDocumentsModal({
               {request.id} ·{" "}
               {request.workSiteName}
             </p>
+
+            {request.supplierType === 2 && (
+              <p
+                style={{
+                  margin: "6px 0 0",
+                  fontSize: 12.5,
+                  color: "#475569",
+                }}
+              >
+                <strong>Período de prestação de serviço:</strong>{" "}
+                {formatSupplyRequestPeriod(
+                  request.startDate,
+                  request.endDate,
+                )}
+              </p>
+            )}
           </div>
 
           <button

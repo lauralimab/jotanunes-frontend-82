@@ -5,6 +5,7 @@ import Skeleton from '../../../../shared/components/Skeleton';
 import {
   validateSupplyRequestDraft,
   getInitialDocumentSelection,
+  getSupplyRequestPeriodError,
 } from "../../../../shared/domain/supplyRequestDraft";
 import { useWorkSite } from "../../../../app/workSite/context";
 import {
@@ -59,6 +60,21 @@ type DocumentGroupProps = {
     documentTypeId: number,
   ) => void;
 };
+
+// Formato de exibicao brasileiro, sem alterar o formato da API.
+function maskBrazilianDate(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4, 8)]
+    .filter(Boolean)
+    .join("/");
+}
+
+function toIsoDate(value: string): string {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+  if (!match) return "";
+  const [, day, month, year] = match;
+  return `${year}-${month}-${day}`;
+}
 
 function DocumentGroup({
   title,
@@ -290,6 +306,14 @@ export default function CreateSupplyRequestModal(props: Props) {
   const supplierType = companyType === 3 ? requestType : companyType;
   const [workSiteId, setWorkSiteId] = useState(originId ? String(originId) : "");
   const [requiredWorkerCount, setRequiredWorkerCount] = useState("");
+  const [startDateInput, setStartDateInput] = useState("");
+  const [endDateInput, setEndDateInput] = useState("");
+  const startDate = toIsoDate(startDateInput);
+  const endDate = toIsoDate(endDateInput);
+  const periodFieldError =
+    supplierType === 2 && startDate && endDate
+      ? getSupplyRequestPeriodError(supplierType, startDate, endDate)
+      : null;
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [workSiteResult, setWorkSiteResult] = useState<{ sites: WorkSite[]; error?: unknown } | null>(null);
   const [documentResult, setDocumentResult] = useState<{ key: string; options?: DocumentOptions; error?: unknown } | null>(null);
@@ -409,7 +433,13 @@ export default function CreateSupplyRequestModal(props: Props) {
     setSupplierMenuOpen(false);
     setSupplierLoading(false);
     if (preserveDraft) restoredDocumentSelection.current = options ? { companyId: company.id, ids: new Set(selectedIds) } : null;
-    else { restoredDocumentSelection.current = null; setRequiredWorkerCount(""); setRegistrationNotice(''); }
+    else {
+      restoredDocumentSelection.current = null;
+      setRequiredWorkerCount("");
+      setStartDateInput("");
+      setEndDateInput("");
+      setRegistrationNotice('');
+    }
     setSelectedIds(new Set());
     setError("");
   }
@@ -442,6 +472,8 @@ export default function CreateSupplyRequestModal(props: Props) {
     setSupplierLoading(false);
     setSelectedIds(new Set());
     setRequiredWorkerCount("");
+    setStartDateInput("");
+    setEndDateInput("");
     setError("");
   }
 
@@ -532,6 +564,17 @@ export default function CreateSupplyRequestModal(props: Props) {
       return;
     }
 
+    const periodError = getSupplyRequestPeriodError(
+      supplierType,
+      supplierType === 2 ? startDate : null,
+      supplierType === 2 ? endDate : null,
+    );
+
+    if (periodError) {
+      setError(periodError);
+      return;
+    }
+
     setSaving(true);
     setError("");
 
@@ -548,6 +591,9 @@ export default function CreateSupplyRequestModal(props: Props) {
             supplierType === 2
               ? workerCount
               : null,
+          ...(supplierType === 2
+            ? { startDate, endDate }
+            : {}),
           requiredDocumentTypeIds:
             Array.from(
               selectedIds,
@@ -617,7 +663,15 @@ export default function CreateSupplyRequestModal(props: Props) {
             <>
               <div className={`${styles.fields} ${isWorkSiteMode ? styles.worksiteFields : ""}`}>
                 <RequestWorkSiteCombobox sites={workSites} value={workSiteId} disabled={saving}
-                  onChange={value => { setWorkSiteId(value); setSelectedIds(new Set()); setRequiredWorkerCount(""); setDirty(true); }} />
+                  onChange={value => {
+                    setWorkSiteId(value);
+                    setSelectedIds(new Set());
+                    setRequiredWorkerCount("");
+                    setStartDateInput("");
+                    setEndDateInput("");
+                    setError("");
+                    setDirty(true);
+                  }} />
 
                 {isWorkSiteMode && <div className={styles.supplierPicker}>
                   <label htmlFor="supply-request-supplier-search" style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "#6b7280" }}>Fornecedor</label>
@@ -641,6 +695,8 @@ export default function CreateSupplyRequestModal(props: Props) {
                           setSelectedCompany(null);
                           setSelectedIds(new Set());
                           setRequiredWorkerCount("");
+                          setStartDateInput("");
+                          setEndDateInput("");
                           setError("");
                         }
                         supplierSearchVersion.current += 1;
@@ -710,7 +766,14 @@ export default function CreateSupplyRequestModal(props: Props) {
                     Tipo de fornecimento
                   </label>
 
-                  {companyType === 3 ? <Select label="Tipo de fornecimento da solicitação" value={String(requestType)} options={[{ value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }]} disabled={saving} onChange={value => { setRequestType(Number(value) as SupplierType); setSelectedIds(new Set()); setDirty(true); }} /> : isWorkSiteMode ? <input
+                  {companyType === 3 ? <Select label="Tipo de fornecimento da solicitação" value={String(requestType)} options={[{ value: "1", label: "Material" }, { value: "2", label: "Mão de obra" }]} disabled={saving} onChange={value => {
+                    setRequestType(Number(value) as SupplierType);
+                    setSelectedIds(new Set());
+                    setStartDateInput("");
+                    setEndDateInput("");
+                    setError("");
+                    setDirty(true);
+                  }} /> : isWorkSiteMode ? <input
                     className={`input-base ${styles.fixedField}`}
                     aria-label="Tipo de fornecimento"
                     disabled
@@ -762,6 +825,86 @@ export default function CreateSupplyRequestModal(props: Props) {
                         )
                       }
                     />
+                  </div>
+                )}
+
+                {supplierType === 2 && (
+                  <div className={styles.periodSection}>
+                    <div className={styles.periodTitle}>
+                      Período de prestação de serviço
+                    </div>
+
+                    <p className={styles.periodDescription}>
+                      Informe o período contratado para a prestação
+                      dos serviços de mão de obra.
+                    </p>
+
+                    <div className={styles.periodFields}>
+                      <div>
+                        <label
+                          htmlFor="supply-start-date"
+                          className={styles.fieldLabel}
+                        >
+                          Data inicial *
+                        </label>
+
+                        <input
+                          id="supply-start-date"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="dd/mm/aaaa"
+                          maxLength={10}
+                          pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"
+                          className="input-base"
+                          value={startDateInput}
+                          required
+                          disabled={saving}
+                          onChange={(event) => {
+                            setStartDateInput(maskBrazilianDate(event.target.value));
+                            setDirty(true);
+                            setError("");
+                          }}
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="supply-end-date"
+                          className={styles.fieldLabel}
+                        >
+                          Data final *
+                        </label>
+
+                        <input
+                          id="supply-end-date"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          placeholder="dd/mm/aaaa"
+                          maxLength={10}
+                          pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}"
+                          className="input-base"
+                          value={endDateInput}
+                          required
+                          disabled={saving}
+                          onChange={(event) => {
+                            setEndDateInput(maskBrazilianDate(event.target.value));
+                            setDirty(true);
+                            setError("");
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {periodFieldError && (
+                      <p
+                        role="alert"
+                        className={styles.periodError}
+                      >
+                        {periodFieldError}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
