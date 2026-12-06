@@ -11,3 +11,19 @@ export function validateSupplyRequestDraft(payload: SupplyRequestCreateRequest, 
   if (payload.requiredDocumentTypeIds.some(id => !Number.isSafeInteger(id) || id <= 0 || !ids.has(id))) throw new ApiError('invalid-response', 'As exigências selecionadas não pertencem às opções revalidadas.');
   return { ...payload, requiredDocumentTypeIds: [...new Set(payload.requiredDocumentTypeIds)] };
 }
+export function getInitialDocumentSelection(
+  options: DocumentOptions,
+): Set<number> {
+  const allItems = [
+    ...options.companyOnboarding,
+    ...options.companyRecurring,
+    ...options.workerOnboarding,
+    ...options.workerRecurring,
+  ];
+
+  return new Set(
+    allItems
+      .filter((item) => !item.isConditional)
+      .map((item) => item.documentTypeId),
+  );
+}
