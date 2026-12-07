@@ -29,7 +29,6 @@ export default function VencimentosPage({ onAnalyze }: { onAnalyze?: (id: number
   return <><Header title="Vencimentos" subtitle="Controle de validade dos documentos da obra" /><PageWrapper>
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>{stats.map(item => <div key={item.label} className="stat-card"><div className="label">{item.label}</div><div className="value"><Skeleton loading={result.loading} width={50} height={32}>{result.error ? '—' : item.count}</Skeleton></div></div>)}</div>
     <section className="card table-card">
-      <p role="status">A fonte oficial e a precedência das datas ainda precisam ser definidas. Datas informadas, propostas e revisões são exibidas para conferência; nenhum documento é classificado como válido ou vencido sem essa definição.</p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
         <input className="input-base" aria-label="Buscar documento ou fornecedor" placeholder="Buscar documento ou fornecedor" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
         <select className="select-base" aria-label="Situação da validade" value={filter} onChange={event => { setFilter(event.target.value); setPage(1); }}><option value="all">Todos</option><option value="divergent">Datas divergentes</option><option value="missing">Sem validade</option><option value="invalid">Datas inválidas</option><option value="unverified">Aguardando confirmação</option></select>
