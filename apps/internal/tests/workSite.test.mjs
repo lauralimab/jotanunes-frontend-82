@@ -404,12 +404,13 @@ test('F5 router: a conflicting administrative query does not override the worksi
 });
 
 
-test('no-worksite state has the approved copy and no alternative selection controls', () => {
+test('no-worksite state lists the worksites to select, with search, instead of a notice', () => {
   const html = renderWithContext(React.createElement(api.WorkSiteBoundary, { operational: true, embedded: true, integrationReady: true, title: 'Documentos' }, 'must not mount'));
-  assert.match(html, /Nenhuma obra selecionada/);
-  assert.match(html, /Selecione uma obra no cabeçalho para visualizar as informações desta seção\./);
-  assert.match(html, /role="status"/);
-  assert.doesNotMatch(html, /<button|<select|<ul|must not mount/);
+  assert.match(html, /Selecione uma obra/);
+  assert.match(html, /data-empty-worksite/);
+  assert.match(html, /Buscar por nome/);
+  assert.match(html, /Carregando obras/);
+  assert.doesNotMatch(html, /Nenhuma obra selecionada|Nova obra|must not mount/);
 });
 
 test('global supplier tab is accessible without a worksite, including during selection restoration', () => {
@@ -419,14 +420,14 @@ test('global supplier tab is accessible without a worksite, including during sel
     assert.match(html, /aria-labelledby="global-suppliers-title"/);
     assert.match(html, /Buscar por nome ou CNPJ/);
     assert.match(html, /Cadastrar fornecedor/);
-    assert.doesNotMatch(html, /Nenhuma obra selecionada|Validando obra selecionada|Nova solicitação/);
+    assert.doesNotMatch(html, /data-empty-worksite|Validando obra selecionada|Nova solicitação/);
     assert.equal(value.activeWorkSiteId, null);
   }
 });
 
 test('worksite supplier tab remains scoped but exposes the tab switch without selection', () => {
   const html = renderWithContext(React.createElement(api.AppRouter), contextState(), '/fornecedores');
-  assert.match(html, /Nenhuma obra selecionada/);
+  assert.match(html, /data-empty-worksite/);
   assert.match(html, /Todos os fornecedores/);
   assert.doesNotMatch(html, /aria-labelledby="global-suppliers-title"/);
 });
@@ -436,7 +437,7 @@ test('global supplier registration does not mount operational sections or accept
     const html = renderWithContext(React.createElement(api.AppRouter), value, '/fornecedores/999/cadastro?editar=true&supplierSection=workers');
     assert.match(html, /Carregando dados do fornecedor/);
     assert.match(html, /Todos os fornecedores/);
-    assert.doesNotMatch(html, /Nenhuma obra selecionada|Fornecedor incompatível|Carregando seções|Editar fornecedor|Cadastrar Fornecedor|role="tablist"/);
+    assert.doesNotMatch(html, /data-empty-worksite|Fornecedor incompatível|Carregando seções|Editar fornecedor|Cadastrar Fornecedor|role="tablist"/);
   }
 });
 

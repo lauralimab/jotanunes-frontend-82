@@ -37,8 +37,14 @@ export default function WorkSiteFormModal({ workSite, onClose, onSaved }: { work
     }
     submitting.current = true; setBusy(true);
     try {
-      // The current CRUD payload intentionally contains only name and renewalPeriodDays.
-      const saved = await runOperation(async () => { const saved = workSite ? await updateWorkSite(workSite.id, payload) : await createWorkSite(payload); if (saved.id === activeWorkSiteId) await retryValidation(); return saved; });
+      const saved = await runOperation(async () => {
+        // Cadastro: dados e imagem vão juntos (multipart). Edição: dados em JSON e a imagem na rota própria.
+        if (!workSite) return createWorkSite(payload, imageDraft.kind === 'selected' ? imageDraft.preview.file : null);
+        const updated = await updateWorkSite(workSite.id, payload);
+        const withImage = await workSiteImages.persist(workSite.id, imageDraft);
+        return withImage ?? updated;
+      });
+      if (saved.id === activeWorkSiteId) await retryValidation();
       finish(); setDirty(false); onSaved(saved);
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Não foi possível salvar a obra."); }
@@ -55,7 +61,7 @@ export default function WorkSiteFormModal({ workSite, onClose, onSaved }: { work
         <WorkSiteImagePicker existing={workSiteImages.resolve(workSite)} value={imageDraft} busy={busy}
           onPreparing={setPreparingImage} onChange={draft => { setDirty(true); setImageDraft(draft); }} />
       </div>
-      <footer className={styles.footer}><button type="button" className="btn btn-secondary btn-return" onClick={close} disabled={busy}>Cancelar</button><button type="submit" className="btn btn-primary" disabled={busy || preparingImage}>{busy ? "Salvando..." : imageDraft.kind !== 'unchanged' ? workSite ? 'Salvar somente os dados' : 'Cadastrar obra sem imagem' : workSite ? "Salvar alterações" : "Cadastrar obra"}</button></footer>
+      <footer className={styles.footer}><button type="button" className="btn btn-secondary btn-return" onClick={close} disabled={busy}>Cancelar</button><button type="submit" className="btn btn-primary" disabled={busy || preparingImage}>{busy ? "Salvando..." : workSite ? "Salvar alterações" : "Cadastrar obra"}</button></footer>
     </form>
   </WorkSiteDialog>;
 }

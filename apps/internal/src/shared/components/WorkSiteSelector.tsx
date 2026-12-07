@@ -6,8 +6,6 @@ import Icon from './Icon';
 import Skeleton from './Skeleton';
 import styles from './WorkSiteSelector.module.css';
 
-let autoPrompted = false;
-
 export default function WorkSiteSelector() {
   const context = useWorkSite();
   const id = useId();
@@ -51,18 +49,6 @@ export default function WorkSiteSelector() {
       event.preventDefault(); event.stopPropagation(); close(true);
     }
   }
-
-  // Ao entrar no sistema sem obra selecionada, abre a seleção automaticamente (uma vez por carregamento).
-  const shouldPrompt = context.initialized && !context.loading && !context.error && !context.activeWorkSite;
-  useEffect(() => {
-    if (!shouldPrompt || autoPrompted) return;
-    const frame = requestAnimationFrame(() => {
-      if (autoPrompted || popoverRef.current?.matches(':popover-open')) return;
-      autoPrompted = true;
-      show();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [shouldPrompt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (open) searcher.search(term);

@@ -6,32 +6,16 @@ import PageWrapper from "../../../shared/components/PageWrapper";
 import Icon from "../../../shared/components/Icon";
 import TablePagination from "../../../shared/components/TablePagination";
 import ClearSearchButton from "../../../shared/components/ClearSearchButton";
-import Skeleton from "../../../shared/components/Skeleton";
 import ErrorState from "../../../shared/components/ErrorState";
 import Toast from "../../../shared/components/Toast";
 import WorkSiteFormModal from "../components/WorkSiteFormModal";
 import DeleteWorkSiteModal from "../components/DeleteWorkSiteModal";
-import WorkSiteCover from "../components/WorkSiteCover";
-import { workSiteImages } from '../../../shared/api/workSiteImages';
+import WorkSiteCard, { WorkSiteCardSkeleton } from "../components/WorkSiteCard";
 import { normalizeWorkSiteName } from "../formatters";
 import styles from "../obras.module.css";
 
 const PAGE_SIZE = 10;
 type ListState = { items: WorkSite[] | null; error: unknown };
-
-function WorkSiteCard({ workSite, onDetails }: { workSite: WorkSite; onDetails: () => void }) {
-  return <article className={`card ${styles.workSiteCard}`} aria-label={workSite.name}>
-    <button type="button" className={styles.cardLink} aria-label={`Ver detalhes de ${workSite.name}`} onClick={onDetails} />
-    <WorkSiteCover image={workSiteImages.resolve(workSite)} name={workSite.name} />
-    <div className={styles.cardContent}>
-      <div className={styles.cardHeading}><span className={styles.cardIcon} aria-hidden="true"><Icon name="crane" size={19} /></span><div className={styles.cardName}><h3 title={workSite.name}>{workSite.name}</h3></div><span className={styles.cardArrow} aria-hidden="true"><Icon name="chevron-right" size={18} /></span></div>
-    </div>
-  </article>;
-}
-
-function WorkSiteCardSkeleton() {
-  return <div className={`card ${styles.workSiteCard}`} aria-hidden="true"><div className={styles.coverSkeleton} /><div className={styles.cardContent}><div className={styles.cardHeading}><Skeleton width={36} height={36} borderRadius={9} /><div className={styles.cardName}><Skeleton width="90%" height={17} /></div><Skeleton width={18} height={18} /></div></div></div>;
-}
 
 export default function ObrasPage({ onSelectWorkSite }: { onSelectWorkSite: (id: number) => void }) {
   const [result, setResult] = useState<ListState | null>(null);
@@ -79,7 +63,7 @@ export default function ObrasPage({ onSelectWorkSite }: { onSelectWorkSite: (id:
         </form>
         {result?.error ? <ErrorState error={result.error} /> : <div className={styles.catalogPanel} aria-busy={loading}>
           <div className={styles.catalogGrid}>
-            {loading ? Array.from({ length: 6 }, (_, index) => <WorkSiteCardSkeleton key={index} />) : filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map(workSite => <WorkSiteCard key={workSite.id} workSite={workSite} onDetails={() => onSelectWorkSite(workSite.id)} />)}
+            {loading ? Array.from({ length: 6 }, (_, index) => <WorkSiteCardSkeleton key={index} />) : filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map(workSite => <WorkSiteCard key={workSite.id} workSite={workSite} actionLabel="Ver detalhes de" onActivate={() => onSelectWorkSite(workSite.id)} />)}
           </div>
           {!loading && !filtered.length && <div className={styles.empty} role="status">Nenhuma obra encontrada.</div>}
         </div>}

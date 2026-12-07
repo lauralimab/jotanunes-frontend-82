@@ -1,7 +1,8 @@
-import ApiError from './ApiError';
+import { apiUrl } from './client';
+import { removeWorkSiteImage, setWorkSiteImage } from './worksite';
 import type { WorkSite } from '../types/worksite';
 
-/** Frontend image state, deliberately separate from the current WorkSite DTO/payload. */
+/** Estado da imagem no frontend; a API guarda o arquivo e devolve imageUrl no DTO da obra. */
 export type WorkSiteImage = { url: string };
 export type WorkSiteImagePreview = WorkSiteImage & { file: File };
 export type WorkSiteImageDraft = { kind: 'unchanged' } | { kind: 'selected'; preview: WorkSiteImagePreview } | { kind: 'removed' };
@@ -10,15 +11,23 @@ export const WORK_SITE_IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp';
 
 export interface WorkSiteImageAdapter {
   available: boolean;
-  resolve: (workSite?: WorkSite) => WorkSiteImage | null;
-  persist: (workSiteId: number, draft: WorkSiteImageDraft, signal?: AbortSignal) => Promise<WorkSiteImage | null>;
+  resolve: (workSite?: WorkSite | null) => WorkSiteImage | null;
+  /** Aplica o rascunho; devolve a obra atualizada pela API ou null quando nada mudou. */
+  persist: (workSiteId: number, draft: WorkSiteImageDraft, signal?: AbortSignal) => Promise<WorkSite | null>;
 }
 
-/** Replace only this adapter when an actual image contract is published. No fictional route. */
 export const workSiteImages: WorkSiteImageAdapter = {
-  available: false,
-  resolve: () => null,
-  persist: async () => { throw new ApiError('configuration', 'O envio de imagens de obras ainda não está disponível.'); },
+  available: true,
+  resolve: workSite => {
+    const path = workSite?.imageUrl?.trim();
+    const url = path ? apiUrl(path) : null;
+    return url ? { url } : null;
+  },
+  persist: async (workSiteId, draft, signal) => {
+    if (draft.kind === 'selected') return setWorkSiteImage(workSiteId, draft.preview.file, signal);
+    if (draft.kind === 'removed') return removeWorkSiteImage(workSiteId, signal);
+    return null;
+  },
 };
 
 export async function validateWorkSiteImageFile(file: File): Promise<void> {
