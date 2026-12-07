@@ -24,6 +24,11 @@ export async function requestApi<T>(path: string, fallback: string, options?: Re
   catch { throw new ApiError('invalid-response', 'Não foi possível carregar as informações. O serviço está temporariamente indisponível.') }
 }
 
+/** Monta a URL absoluta de um caminho devolvido pela API (ex.: imageUrl da obra). */
+export function apiUrl(path: string): string | null {
+  return API_URL ? `${API_URL}${path.startsWith('/') ? path : `/${path}`}` : null
+}
+
 export function jsonRequest(method: 'POST' | 'PUT', body: object): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
-import { createWorkSiteImagePreview, WORK_SITE_IMAGE_ACCEPT, workSiteImages, type WorkSiteImage, type WorkSiteImageDraft } from '../../../shared/api/workSiteImages';
+import { createWorkSiteImagePreview, WORK_SITE_IMAGE_ACCEPT, type WorkSiteImage, type WorkSiteImageDraft } from '../../../shared/api/workSiteImages';
 import WorkSiteImageView from './WorkSiteImageView';
 import Icon from '../../../shared/components/Icon';
 import styles from './WorkSiteImage.module.css';
@@ -39,19 +39,18 @@ export default function WorkSiteImagePicker({ existing, value, onChange, busy, o
       <WorkSiteImageView image={image} name="em edição" variant="compact" className={styles.thumbnail} />
       <div className={styles.selectionDetails}>
         <p className={styles.filename} title={value.kind === 'selected' ? value.preview.file.name : 'Imagem atual da obra'}>{value.kind === 'selected' ? value.preview.file.name : 'Imagem atual da obra'}</p>
-        <p className={styles.hint}>Pré-visualização local</p>
+        <p className={styles.hint}>{value.kind === 'selected' ? 'Será salva ao confirmar o formulário' : 'Imagem salva'}</p>
         <div className={styles.controls}>
           <button type="button" className="btn btn-secondary btn-sm" aria-label="Substituir imagem da obra" disabled={busy || preparing} onClick={() => inputRef.current?.click()}>Substituir</button>
           <button type="button" className="btn btn-secondary btn-sm btn-danger" disabled={busy || preparing} onClick={() => { setError(''); onChange(existing ? { kind: 'removed' } : { kind: 'unchanged' }); }}>Remover</button>
         </div>
       </div>
-    </div> : <button type="button" className={styles.uploadArea} aria-label="Selecionar imagem da obra" aria-describedby={`${id}-hint${!workSiteImages.available ? ` ${id}-notice` : ''}`} disabled={busy || preparing} onClick={() => inputRef.current?.click()}>
+    </div> : <button type="button" className={styles.uploadArea} aria-label="Selecionar imagem da obra" aria-describedby={`${id}-hint`} disabled={busy || preparing} onClick={() => inputRef.current?.click()}>
       <Icon name="upload" size={21} /><span>Selecionar imagem</span>
     </button>}
     <p id={`${id}-hint`} className={styles.hint}>JPEG, PNG ou WebP, até 5 MB.</p>
     {value.kind === 'removed' && existing && <button type="button" className="btn btn-secondary btn-sm btn-return" disabled={busy || preparing} onClick={() => onChange({ kind: 'unchanged' })}>Desfazer remoção</button>}
     {preparing && <p className={styles.hint} role="status">Validando imagem…</p>}
     {error && <p className={styles.error} role="alert">{error}</p>}
-    {!workSiteImages.available && <p id={`${id}-notice`} className={styles.hint}>A imagem é apenas uma prévia local e ainda não será salva pela API.</p>}
   </section>;
 }

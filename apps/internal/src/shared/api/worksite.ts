@@ -12,8 +12,14 @@ export function getWorkSite(id: number, signal?: AbortSignal): Promise<WorkSite>
   return requestApi(`${base}/${id}`, 'Não foi possível carregar os dados da obra.', { method: 'GET', signal })
 }
 
-export function createWorkSite(data: WorkSiteRequest): Promise<WorkSite> {
-  return requestApi(base, 'Não foi possível cadastrar a obra.', jsonRequest('POST', data))
+/** Sem imagem usa JSON; com imagem usa multipart na mesma rota, como a API aceita. */
+export function createWorkSite(data: WorkSiteRequest, image?: File | null): Promise<WorkSite> {
+  if (!image) return requestApi(base, 'Não foi possível cadastrar a obra.', jsonRequest('POST', data))
+  const body = new FormData()
+  body.append('name', data.name)
+  body.append('renewalPeriodDays', String(data.renewalPeriodDays))
+  body.append('image', image, image.name)
+  return requestApi(base, 'Não foi possível cadastrar a obra.', { method: 'POST', body })
 }
 
 export function updateWorkSite(id: number, data: WorkSiteRequest): Promise<WorkSite> {
@@ -22,4 +28,14 @@ export function updateWorkSite(id: number, data: WorkSiteRequest): Promise<WorkS
 
 export function deleteWorkSite(id: number): Promise<void> {
   return requestApi(`${base}/${id}`, 'Não foi possível excluir a obra. Verifique se ela possui vínculos ativos.', { method: 'DELETE' }, false)
+}
+
+export function setWorkSiteImage(id: number, image: File, signal?: AbortSignal): Promise<WorkSite> {
+  const body = new FormData()
+  body.append('image', image, image.name)
+  return requestApi(`${base}/${id}/image`, 'Não foi possível salvar a imagem da obra.', { method: 'PUT', body, signal })
+}
+
+export function removeWorkSiteImage(id: number, signal?: AbortSignal): Promise<WorkSite> {
+  return requestApi(`${base}/${id}/image`, 'Não foi possível remover a imagem da obra.', { method: 'DELETE', signal })
 }

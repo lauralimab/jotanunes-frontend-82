@@ -10,6 +10,9 @@
 .coverSkeleton { background: linear-gradient(110deg, rgba(148, 163, 184, .12) 8%, rgba(148, 163, 184, .24) 18%, rgba(148, 163, 184, .12) 33%); background-size: 200% 100%; }
 .cardContent { display: flex; flex: 1; flex-direction: column; gap: 1rem; min-width: 0; padding: 1rem 1.25rem 1.25rem; }
 .cardLink { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.cardLink:disabled { cursor: progress; }
+.workSiteCard[data-selected]:global(.card) { border-color: var(--red-primary); box-shadow: 0 0 0 2px rgba(220, 38, 38, .18); }
+.workSiteCard[data-selected] .cardArrow { color: var(--red-primary); }
 .cardLink:focus-visible { outline: 2px solid var(--red-primary); outline-offset: 3px; }
 .cardHeading { display: flex; gap: .625rem; align-items: center; }
 .cardIcon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; flex-shrink: 0; border-radius: 9px; background: #fde8ea; color: var(--red-primary); }

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const bundle = await build({
   stdin: { contents: "export * from './workSiteImages'; export * from './workSiteSuppliers';", resolveDir: fileURLToPath(new URL('../src/shared/api/', import.meta.url)) },
   bundle: true, platform: 'node', format: 'esm', write: false,
+  define: { 'import.meta.env.VITE_API_URL': '"https://api.test"' },
 });
 const api = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 const png = new File([Uint8Array.from([137,80,78,71,13,10,26,10])], 'obra.png', {type:'image/png'});
@@ -13,14 +14,21 @@ const query = {workSiteId:2,pageNumber:1,pageSize:2,orderBy:1,orderDirection:1};
 const page = {items:[{id:10},{id:20}],currentPage:1,pageSize:2,totalPages:2,totalCount:3};
 const invalid = error => error.kind === 'invalid-response';
 
-test('images: current adapter exposes no persisted image and never sends a request', async t => {
-  let requests = 0; t.mock.method(globalThis,'fetch',async()=>{requests++;throw Error('Unexpected API call');});
-  assert.equal(api.workSiteImages.available,false);
+test('images: adapter resolves the API image path and falls back to null without one', () => {
+  assert.equal(api.workSiteImages.available,true);
   assert.equal(api.workSiteImages.resolve({id:2,name:'Obra'}),null);
-  for (const draft of [{kind:'unchanged'},{kind:'removed'},{kind:'selected',preview:{file:png,url:'blob:test'}}]) {
-    await assert.rejects(api.workSiteImages.persist(2,draft),error=>error.kind==='configuration');
-  }
-  assert.equal(requests,0);
+  assert.equal(api.workSiteImages.resolve({id:2,name:'Obra',imageUrl:null}),null);
+  assert.deepEqual(api.workSiteImages.resolve({id:2,name:'Obra',imageUrl:'/api/WorkSite/2/image?v=abc'}),{url:'https://api.test/api/WorkSite/2/image?v=abc'});
+});
+test('images: persist uses PUT/DELETE on the image route and skips unchanged drafts', async t => {
+  const calls = [];
+  t.mock.method(globalThis,'fetch',async(url,options)=>{calls.push({url,method:options.method,body:options.body});return new Response(JSON.stringify({id:2,name:'Obra'}),{status:200});});
+  assert.equal(await api.workSiteImages.persist(2,{kind:'unchanged'}),null);
+  assert.deepEqual(await api.workSiteImages.persist(2,{kind:'selected',preview:{file:png,url:'blob:test'}}),{id:2,name:'Obra'});
+  await api.workSiteImages.persist(2,{kind:'removed'});
+  assert.deepEqual(calls.map(call=>[call.url,call.method]),[['https://api.test/api/worksite/2/image','PUT'],['https://api.test/api/worksite/2/image','DELETE']]);
+  assert.ok(calls[0].body instanceof FormData);
+  assert.equal(calls[0].body.get('image').name,'obra.png');
 });
 test('images: JPEG, PNG and WebP signatures match their declared types', async()=>{
   await api.validateWorkSiteImageFile(png);
